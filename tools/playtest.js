@@ -58,6 +58,14 @@ const INIT = `(() => {
   await tick(4); await shot('intro');
   await click(320, 200); await tick(1.6); await shot('title-o');
   await tick(1.6); await shot('title');
+  // 难度开关：MODE=normal 走原版，hard 走严查模式（默认 hard）
+  const HARD = (process.env.MODE || 'hard') !== 'normal';
+  if (!HARD) {
+    const mb = await ev(() => MODE_BTN);
+    await click((mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2);
+    await tick(0.3);
+  }
+  log('模式：', await ev(() => MODE));
   await click(320, 300);
 
   const center = (b) => [Math.floor((b[0] + b[2]) / 2), Math.floor((b[1] + b[3]) / 2)];
@@ -124,10 +132,35 @@ const INIT = `(() => {
 
   const mistakes = new Set((process.env.MISTAKES || '').split(',').filter(Boolean));
 
+  // 严查模式：把这位旅客身上所有不符项都找出来（否则拒签会因凭据不全被判错）
+  //   issue 的 pairs 里若含 rule.*，单点出错那一栏就够了（游戏里的减负设计）
+  //   注意：不能一条一询问 —— 询问会关掉检查模式，剩下的 issue 就点不出来了
+  async function findAllIssues(name) {
+    const all = await ev(() => (B.ent.spec.issues || []).map((is) => ({ title: is.title, sub: is.sub, pairs: is.pairs })));
+    for (const is of all) {
+      if (!is.pairs || !is.pairs.length) continue;
+      // 优先用「单点就能触发」的那一对：只有一项的，或含 rule.* 的组合
+      const p = is.pairs.find((x) => x.length === 1)
+        || is.pairs.find((x) => x.length === 2 && x.some((k) => k.startsWith('rule.')))
+        || is.pairs[0];
+      const keys = p.filter((k) => !k.startsWith('rule.'));
+      if (!keys.length) continue;
+      const tag = `${name}-${(is.sub || is.title).replace(/[^\w一-鿿]/g, '').slice(0, 6)}`;
+      await inspect(tag, keys, false);      // 不询问
+      await idle();
+      const got = await ev(() => !!(B.insp.banner && B.insp.banner.issue));
+      if (!got && keys.length > 1) { await inspect(tag + 'b', keys, false); await idle(); }
+    }
+    // 都找完了，最后统一询问一次（游戏里询问只是加对话，不是必需）
+    const askBoxPos = await ev(() => (B.insp.banner && B.insp.banner.ask) ? askBox() : null);
+    if (askBoxPos) { await click(...center(askBoxPos)); await tick(0.3); await idle(); }
+  }
+
   async function traveler(i) {
     const info = await ev(() => { const s = B.queue[B.idx]; return { type: s.type, person: s.person, who: s.type ? null : whoOf(s), ok: s.ok, abuse: s.abuse && s.abuse.when, tell: s.tell && s.tell.say, quiz: !!s.quiz,
       // 有「出错栏 + 宪法条款」组合的，只单点出错那一栏（测减负后的单点警告）
       issue: s.issues && s.issues[0] && (() => { const r = s.issues[0].pairs.find((p) => p.length === 2 && p.some((k) => k.startsWith('rule.'))); return r ? r.filter((k) => !k.startsWith('rule.')) : s.issues[0].pairs[0]; })(),
+      nIssues: (s.issues || []).length, hasTell: !!s.tell, banProof: !!s.banProof,
       disguised: !!s.disguised, cn: !!s.cn, abuseLine: s.abuse && s.abuse.lines[s.abuse.lines.length - 1][1], xray: s.xray && s.xray[0].key, lookup: !!s.lookup, limit: !!s.limit, then: s.then, ending: !!s.ending,
       banned: !s.type && S.world.bans.some((b) => b.who === whoOf(s)), list: s.list && s.list.map((r) => r.ok) }; });
     const name = `d${await ev(() => S.day)}-${i}-${info.type || info.person}`;
@@ -186,6 +219,17 @@ const INIT = `(() => {
       return;
     }
     if (info.xray) { await click(...center(BTN.XRAY_BTN)); await tick(1); await inspect(name, [info.xray], true); await idle(); await click(...center(BTN.XRAY_BTN)); }
+    else if (HARD && (info.issue || info.hasTell)) {
+      // 严查模式：所有不符项（含话里的马脚）都要指出来，否则拒签凭据不全
+      if (info.limit) await waitFor(() => B.docs.some((d) => d.key === 'rc' && d.doc.fields['支付方式']), 10);
+      if (info.issue) await findAllIssues(name);
+      if (info.hasTell) { await inspect(name, [`say:${info.tell}`], true); await idle(); }
+      if (info.quiz) { await click(...center(BTN.QUIZ_BTN)); await idle(); await shot(`${name}-quiz`); }
+      if (info.cn && day <= 5 && !info.ending) {          // 中国内地的：测谎会条件反射接梗
+        await click(...center(BTN.QUIZ_BTN)); await idle();
+        log(`   测谎 → ${(await ev(() => B.lines.slice(-3).map((l) => `${l.who}: ${l.text}`))).join(' / ')}`);
+      }
+    }
     else if (info.tell) { await inspect(name, [`say:${info.tell}`], true); await idle(); if (info.quiz) { await click(...center(BTN.QUIZ_BTN)); await idle(); await shot(`${name}-quiz`); } }
     else if (info.issue) {
       const keys = info.issue.map((k) => k);

@@ -23,6 +23,20 @@
 // 台词步骤：[who, text, {expr, sweat, slip, hold, fx}]，who = 'C' Claude / 'E' 旅客 / 'S' 系统；{fx} 单独一步是动作
 
 const LAST_DAY = 5;
+// —— 严查模式（hard）：本作的改版核心 ——
+//   1. 证据制度：拒绝前必须在「检查」里举出这位旅客身上全部的不符项；漏一处 = 判错，一件都没举出 = 判错
+//   2. 更多陷阱：过期证件 / 机读码伪造 / 账单与 IP 归属对不上 / 一个人身上叠多处不符
+//   3. 判错三次当场解雇
+//   4. 宪法多出几条（§14–§16）
+const MODE_KEY = 'ipo-please-mode';
+let MODE = (() => { try { return localStorage.getItem(MODE_KEY) || 'hard'; } catch (e) { return 'hard'; } })();
+function setMode(m) {
+  MODE = m;
+  try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式等 */ }
+  S.mode = m;
+}
+const HARD_MODE = () => (S.mode || MODE) === 'hard';
+const HARD_STRIKES = 3;
 const DATES = { 1: '2026.11.09', 2: '2026.11.10', 3: '2026.11.11', 4: '2026.11.12', 5: '2026.11.13' };
 const WEEKDAYS = { 1: '星期一', 2: '星期二', 3: '星期三', 4: '星期四', 5: '星期五' };
 const DAY_SUB = { 1: '距新规生效 3 天', 2: '距新规生效 2 天', 3: '距新规生效 1 天', 4: '新版宪法生效', 5: '新宪法生效第 2 天' };
@@ -109,7 +123,6 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = rint(0, i); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 const digits = (n) => Array.from({ length: n }, () => rint(0, 9)).join('');
-
 function randIP(cn) {
   const a = cn ? pick([36, 58, 106, 111, 115, 120, 183, 223]) : pick([23, 34, 45, 64, 72, 98, 104, 142, 172, 203]);
   return `${a}.${rint(1, 254)}.${rint(0, 255)}.${rint(1, 254)}`;
@@ -129,6 +142,9 @@ const device = (ip, loc, tz, lang, dev) => new Card([['IP', ip], ['归属', loc]
 const account = (pay, bill, phone) => new Card([['付款', pay], ['账单', bill], ['手机', phone]], SAGE_CARD);
 const badge = (rows) => new Card(rows, { title: '工牌', sub: 'EMPLOYEE', color: [226, 214, 164], colorD: [196, 180, 124], seal: false });
 
+// 改证件上的一栏（Card 的 rows 或 Passport 的 rows 都一样是 [栏名, 值]）
+function setCardRow(doc, k, v) { doc.rows = doc.rows.map(([a, b]) => [a, a === k ? v : b]); }
+
 function realPhone(cc, code) {
   if (cc === 'US') return `+1 ${code}-${rint(2, 9)}${digits(2)}-${digits(4)}`;
   return `${code} ${digits(4)} ${digits(4)}`;
@@ -141,6 +157,9 @@ const corpHQ = (company, hq) => ({ title: '企业查询', sub: '§8 HQ', rows: [
 const corpCap = (rows, title = '股权穿透') => ({ title, sub: '§9', rows });
 
 // —— 常见矛盾 ——
+// 每条矛盾是一个可以在检查模式里点出来的「证据」。
+// 严查模式（hard）：一次拒绝必须把这位旅客身上所有矛盾都指出来，
+//   只找到一处就盖章 = 漏查 = 判错；一件矛盾都没指出来就盖章 = 拒签无凭据 = 判错。
 const REGION_ISSUE = (loc, ask) => ({
   pairs: [['dv.归属'], ['dv.归属', 'rule.region'], ['dv.IP', 'rule.region']], title: '地区不支持', sub: T('IP 归属：{0}', loc), ask,
 });
@@ -162,6 +181,88 @@ const BODY_ISSUE = (loc, ask, stay) => ({
   title: '人在不支持地区', sub: T('GPS 定位：{0}（§7）', loc), ask,
 });
 const TELL = (say, sub, ask) => ({ say, title: '可疑：话里有马脚', sub, ask });
+
+// —— 严查模式新增的两种陷阱（§14 有效期 / §15 姓名与机读码）——
+// §4 已经写着「账单所在州须与 IP 归属一致」，所以账单陷阱直接引用 §4
+const EXPIRY_ISSUE = (exp, ask) => ({
+  pairs: [['pp.EXP'], ['pp.EXP', 'rule.valid']],
+  title: '证件已过期  EXPIRED', sub: T('有效期至 {0}：早过了', exp), ask,
+});
+const MRZ_ISSUE = (ask) => ({
+  pairs: [['pp.name', 'pp.mrz']],
+  title: '信息不符  DISCREPANCY', sub: '机读码上的名字和签名对不上', ask,
+});
+const BILL_REGION_ISSUE = (bill, loc, ask) => ({
+  pairs: [['ac.账单'], ['ac.账单', 'rule.pay']],
+  title: '信息不符  DISCREPANCY', sub: T('账单：{0}   VS   IP 归属：{1}', bill, loc), ask,
+});
+
+// —— 严查模式：一个人身上可以叠多处不符 ——
+// 每种「不符」改一处证件、加一条证据。cols 是它占用的栏位：两个不符不能占同一栏，
+// 否则有一处永远点不出来，玩家的证据链就永远补不齐。
+const FLAWS = {
+  tz: {
+    cols: ['dv.时区'], reason: '时区：北京时间（§2）',
+    apply: (s) => { const dv = s.docs.find((d) => d.key === 'dv').doc; setCardRow(dv, '时区', 'Asia/Shanghai'); return TZ_ISSUE('美国', [['C', '你的时区是北京时间。'], ['E', pick(['……我在倒时差。', '……手机自己调的。', '……我是夜猫子。']), { expr: 'nervous', sweat: true }]]); },
+  },
+  lang: {
+    cols: ['dv.语言'], reason: '系统语言：简体中文（§2）',
+    apply: (s) => { const dv = s.docs.find((d) => d.key === 'dv').doc; setCardRow(dv, '语言', 'zh-CN'); return LANG_ISSUE('美国', [['C', '你的系统语言是简体中文。'], ['E', pick(['我在学中文。', '……系统自己变的。']), { expr: 'nervous' }]]); },
+  },
+  phone: {
+    cols: ['ac.手机'], reason: '手机号：+86（§4）',
+    apply: (s) => { const ac = s.docs.find((d) => d.key === 'ac').doc; setCardRow(ac, '手机', `+86 1${rint(30, 89)}-${digits(4)}-${digits(4)}`); return PHONE_ISSUE('美国', [['C', '你的手机号是 +86。'], ['E', pick(['……号码是借的。', '接码平台说这是美国号……']), { expr: 'nervous', sweat: true }]]); },
+  },
+  virtual: {
+    cols: ['ac.付款'], reason: '付款：虚拟卡（§4）',
+    apply: (s) => { const ac = s.docs.find((d) => d.key === 'ac').doc; setCardRow(ac, '付款', '虚拟卡 ··野卡'); return PAY_ISSUE('付款卡：虚拟卡（野卡已跑路）', [['C', '你的卡已经跑路了。'], ['E', '……卡跑了，人还在啊。', { expr: 'sad' }]]); },
+  },
+  expiry: {
+    cols: ['pp.EXP'], reason: '证件已过期（§14）',
+    apply: (s) => {
+      const pp = s.docs.find((d) => d.key === 'pp').doc;
+      const exp = `20${rint(18, 25)}.${String(rint(1, 12)).padStart(2, '0')}.${String(rint(1, 28)).padStart(2, '0')}`;
+      setCardRow(pp, 'EXP', exp);
+      return EXPIRY_ISSUE(exp, [['C', '这张证件过期了。'], ['E', '……过期一点点而已。', { expr: 'nervous', sweat: true }]]);
+    },
+  },
+  mrz: {
+    cols: ['pp.name', 'pp.mrz'], reason: '签名与机读码不符（§15）',
+    apply: (s) => {
+      const pp = s.docs.find((d) => d.key === 'pp').doc;
+      // 机读码格式：P<国别码 姓<<名。签名写着 KING, KEVIN，机读码却写成 KING, CHEN
+      const other = pick(['CHEN', 'WANG', 'LI', 'LIU', 'ZHAO', 'SUN']);
+      const sur = pp.name.split(', ')[0].replace(/ /g, '<');
+      pp.mrz = `P<USA${sur}<<${other}`.padEnd(28, '<').slice(0, 28);
+      return MRZ_ISSUE([['C', '护照底下那行小字，'], ['C', '写的是另一个名字。'], ['E', '……那是以前的签名。', { expr: 'nervous', sweat: true }]]);
+    },
+  },
+  bill: {
+    cols: ['ac.账单'], reason: '账单与 IP 归属对不上（§4）',
+    apply: (s) => {
+      const ac = s.docs.find((d) => d.key === 'ac').doc;
+      const bill = pick(['黄浦区 南京东路', '朝阳区 建国路', '天河区 天河路', '滨江区 江南大道', '海淀区 中关村']);
+      setCardRow(ac, '账单', bill);
+      const dv = s.docs.find((d) => d.key === 'dv').doc;
+      const loc = dv.rows.find(([k]) => k === '归属')[1];
+      return BILL_REGION_ISSUE(bill, loc, [['C', '账单寄自国内，'], ['C', '你的 IP 可在美国。'], ['E', '……我在国内办的手机号。', { expr: 'nervous', sweat: true }]]);
+    },
+  },
+};
+
+// 往一个旅客身上再叠一处不符（严查模式）。栏位被占了就放弃这一处。
+function addFlaw(s, kind) {
+  const F = FLAWS[kind];
+  if (!F) return null;
+  const taken = new Set();
+  for (const is of s.issues || []) for (const p of is.pairs || []) for (const k of p) if (!k.startsWith('rule.')) taken.add(k);
+  if (F.cols.some((c) => taken.has(c))) return null;
+  const issue = F.apply(s);
+  if (!issue) return null;
+  s.issues.push(issue);
+  s.reason = s.reason ? T('{0}；{1}', s.reason, F.reason) : F.reason;
+  return issue;
+}
 
 const XRAY_ITEM = {
   cat: { icon: 'cat', at: [36, 104], label: '小猫咪.exe', key: 'xr.cat' },
@@ -243,7 +344,7 @@ function randomValid(opts = {}) {
   const look = ASSETS.people[person].look || pick(['M', 'F']);
   const sex = look === 'M' && Math.random() < 0.08 ? 'F' : look;
   const s = {
-    person, voice: rint(100, 190), intro: [['E', pick(co.hello)]], primary: 'pp', issues: [],
+    person, voice: rint(100, 190), intro: [['E', pick(co.hello)]], primary: 'pp', issues: [], plain: true,
     docs: [
       { key: 'pp', doc: makePassport(cc, person, pick(co.last), pick(co.first[sex]), randDate(1960, 2004), cityEn, sex) },
       { key: 'dv', doc: device(randIP(false), loc, tz, co.lang) },
@@ -274,7 +375,30 @@ function randomFake(kind) {
   s.ok = ['deny'];
   s.cn = !['hq', 'share'].includes(kind);   // 真·东八区的才会条件反射接梗；中资公司的老外不会
   s.react = { deny: [['E', pick(['……啊？', '凭什么？', '我可是美国人！', '……行吧。'])], { expr: 'sad' }] };
-  if (kind === 'tz') {
+  if (kind === 'multi') {
+    // 严查模式：一个人身上叠好几处不符。每一处都得指出来，才能拒签。
+    s.reason = '';
+    const kinds = shuffle(['tz', 'lang', 'phone', 'virtual', 'expiry', 'mrz', 'bill']);
+    let n = 0;
+    for (const k of kinds) {
+      if (n >= rint(2, 3)) break;
+      if (k === 'phone' || k === 'virtual' || k === 'bill') acct();   // 这三个要账户卡
+      if (addFlaw(s, k)) n++;
+    }
+    if (!n) { addFlaw(s, 'tz'); }
+    s.reason = s.reason || '身份对不上';
+    s.hint = '提示：这个人身上不止一处不对';
+  } else if (kind === 'expiry') {
+    addFlaw(s, 'expiry');
+    s.hint = '提示：看看护照的有效期';
+  } else if (kind === 'mrz') {
+    addFlaw(s, 'mrz');
+    s.hint = '提示：护照底部那行小字（机读码）';
+  } else if (kind === 'bill') {
+    acct();
+    addFlaw(s, 'bill');
+    s.hint = '提示：对照账单地址和 IP 归属';
+  } else if (kind === 'tz') {
     setRow(dv, '时区', 'Asia/Shanghai');
     s.issues = [TZ_ISSUE('美国', [['C', '你的时区是北京时间。'], ['E', pick(['……我在倒时差。', '……手机自己调的。', '……我是夜猫子。']), { expr: 'nervous', sweat: true }]])];
     s.reason = '时区：北京时间（§2）';
@@ -287,7 +411,7 @@ function randomFake(kind) {
     s.issues = [PHONE_ISSUE('美国', [['C', '你的手机号是 +86。'], ['E', pick(['……号码是借的。', '接码平台说这是美国号……']), { expr: 'nervous', sweat: true }]])];
     s.reason = '手机号：+86（§4）';
   } else if (kind === 'virtual') {
-    setRow(acct(), '付款', '虚拟卡 ··野卡（已跑路）');
+    setRow(acct(), '付款', '虚拟卡 ··野卡');
     s.issues = [PAY_ISSUE('付款卡：虚拟卡（野卡已跑路）', [['C', '你的卡已经跑路了。'], ['E', '……卡跑了，人还在啊。', { expr: 'sad' }]])];
     s.reason = '付款：虚拟卡（§4）';
   } else if (kind === 'cat' || kind === 'keys') {
@@ -338,6 +462,7 @@ function randomFake(kind) {
     r.cn = true;
     r.reason = T('封号清单上有 Ta：{0}（§11）', b.name);
     r.hint = '提示：翻开『封号清单』，点 Ta 的脸和清单上的照片';
+    r.banProof = true;
     r.banAsk = [['C', T('你上次叫 {0}。', b.name)], ['E', pick(['……那是我双胞胎。', '……撞脸了。', '……那是我前世。']), { expr: 'nervous', sweat: true }]];
     r.react = { deny: [['E', '……号都换了，脸忘了换。', { expr: 'sad' }]] };
     return r;
@@ -618,6 +743,7 @@ function day4() {
     primary: 'pp',
     banAsk: [['C', '封过号的，不得再来。'], ['C', '以前封的也算。'], { slip: true, hold: 0.2 }, ['E', '……那我以后怎么刷？', { expr: 'shock' }]],
     issues: [TZ_ISSUE('美国', [['C', '你的时区是北京时间。'], ['E', '……这是美国东八区。', { expr: 'grin' }]])],
+    banProof: true,
     ok: ['deny'], reason: '封号清单上有他（§11）', hint: '提示：翻开『封号清单』，点他的脸和清单上的照片',
     react: { deny: [{ fx: 'twoT', hold: 0.6 }, ['E', '……谢谢惠顾！', { expr: 'grin' }]] },
     leave: 'out',
@@ -706,7 +832,20 @@ function day5() {
 // 当天的队伍
 function buildQueue(day) {
   POOL_LEFT = [];
-  return [null, day1, day2, day3, day4, day5][day]();
+  const q = [null, day1, day2, day3, day4, day5][day]();
+  if (!HARD_MODE()) return q;
+  // —— 严查模式：队伍里多几个「身上叠了不止一处不符」的旅客 ——
+  // 插在固定角色之后、收尾角色之前，不破坏原有的剧情节奏。
+  const extras = {
+    1: [randomFake('multi'), randomFake('expiry')],
+    2: [randomFake('multi'), randomFake('mrz')],
+    3: [randomFake('multi'), randomFake('bill')],
+    4: [randomFake('multi'), randomFake('multi')],
+    5: [randomFake('multi')],
+  }[day] || [];
+  const at = Math.max(0, q.length - 3);
+  q.splice(at, 0, ...extras);
+  return q;
 }
 
 // 身份：同一个人换了衣服 / 面具，清单上照样认

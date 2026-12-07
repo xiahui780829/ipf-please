@@ -4,7 +4,10 @@
 //   PW_CORE=<playwright-core 路径> node tools/audit_en.js
 const path = require('path');
 const { chromium } = require(process.env.PW_CORE || 'playwright-core');
-const CHROME = process.env.CHROME || path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell');
+const CHROME = process.env.CHROME
+  || (process.platform === 'win32'
+    ? path.join(process.env.LOCALAPPDATA || '', 'ms-playwright', 'chromium-1255', 'chrome-win64', 'chrome.exe')
+    : path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell'));
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   const page = await browser.newPage();
@@ -17,7 +20,7 @@ const CHROME = process.env.CHROME || path.join(process.env.HOME, '.cache/ms-play
     const add = (where, what, s, w, room) => bad.push(`${where} | ${what} | ${tr(s)} | ${Math.round(w)} > ${Math.round(room)}`);
     const card = (where, d) => {
       if (!(d instanceof Card)) return;
-      const vx = Math.min(d.w - 52, Math.max(d.valueX, 14 + Math.max(...d.rows.map(([k]) => tw(k, 10)))));
+      const vx = Math.min(d.w - 40, Math.max(d.valueX, 14 + Math.max(...d.rows.map(([k]) => tw(k, 10)))));
       const room = d.w - vx - 6;
       for (const [k, v] of d.rows) if (tw(v, 8) > room) add(where, `卡片「${tr(k)}」`, v, tw(v, 8), room);
       if (tw(d.title, 10) + tw(d.sub, 8) + 18 > d.w) add(where, '卡片标题', `${d.title} / ${d.sub}`, tw(d.title, 10) + tw(d.sub, 8) + 18, d.w);

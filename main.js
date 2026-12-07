@@ -150,7 +150,7 @@ function sceneClick(x, y) {
   if (scene === 'title') { titleClick(x, y); return; }
   if (scene === 'news' && st() > 0.6) { go('booth'); return; }
   if (scene === 'summary') { summaryClick(x, y); return; }
-  if ((scene === 'end' || scene === 'over') && st() > 1.5 && inBox(x, y, RESTART_BTN)) { clearSave(); newGame(); go('daycard'); }
+  if ((scene === 'end' || scene === 'over' || scene === 'fired') && st() > 1.5 && inBox(x, y, RESTART_BTN)) { clearSave(); newGame(); go('daycard'); }
 }
 
 // ———————————————————— 主循环 ————————————————————
@@ -177,6 +177,7 @@ function render() {
   else if (scene === 'summary') drawSummary(t);
   else if (scene === 'end') drawEnd(t);
   else if (scene === 'over') drawOver(t);
+  else if (scene === 'fired') drawFired(t);
   drawPortals();                                 // 标题页、片尾右下角的传送门（其它画面不画）
 
   const g = canvasEl.getContext('2d');

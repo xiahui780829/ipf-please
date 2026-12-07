@@ -12,7 +12,10 @@ class Passport {
     this.fields = { header: [3, 3, 172, 16], name: [56, 20, 172, 34], photo: [9, 22, 50, 73] };
     rows.forEach(([k], i) => { this.fields[k] = [56, 40 + i * 12, 150, 51 + i * 12]; });
     if (sticker) this.fields.sticker = [122, 84, 172, 108];
-    this.spots = sticker ? ['photo', 'sticker'] : ['photo'];   // 检查模式里画虚线框（照片、价签看不出能点）
+    // 机读码（MRZ）：签名和机读码对不上 = 伪造。贴了价签的护照不给这一栏（两栏会叠在一起）
+    if (mrz && !sticker) this.fields.mrz = [8, 99, 168, 112];
+    this.spots = sticker ? ['photo', 'sticker'] : ['photo'];
+    if (this.fields.mrz) this.spots.push('mrz');
   }
 
   draw(x, y) {
@@ -52,11 +55,11 @@ class Card {
     this.color = rgb(color); this.colorD = rgb(colorD); this.valueX = valueX;
     this.seal = seal === undefined ? rows.length >= 4 : seal;
     this.w = 152;
-    if (LANG === 'en') {   // 英文栏位名、值都比中文长：按最宽的一行放宽（最多 196）
-      const lab = Math.max(...rows.map(([k]) => tw(k, 10)));
-      const val = Math.max(...rows.map(([, v]) => tw(v, 8)));
-      this.w = Math.max(152, Math.min(196, Math.max(valueX, 14 + lab) + val + 8), tw(title, 10) + tw(sub, 8) + 24);
-    }
+    // 栏位名和值都别撞上：值太长就放宽卡片、再长就缩字号（英文栏位名更长，本来就要放宽）
+    const lab = Math.max(...rows.map(([k]) => tw(k, 10)));
+    const val = Math.max(...rows.map(([, v]) => tw(v, 8)));
+    const need = Math.max(valueX, 14 + lab) + val + 8;
+    this.w = Math.max(152, Math.min(196, need), tw(title, 10) + tw(sub, 8) + 24);
     this.h = 20 + 14 * rows.length + (this.seal ? 14 : 6);
     this.icon = ['card', color];
     this.fields = {};
@@ -84,8 +87,8 @@ class Card {
     txt(x + 6, y + 4, this.title, 10, K.TEXT);
     txt(x + w - 6, y + 6, this.sub, 8, K.TEXT_L, 'ra');
     if (this.seal) spr('seal', x + w - 40, y + h - 38);
-    // 英文栏位名比中文宽：值那一列往右让到最长的栏位名后面
-    const vx = LANG === 'en' ? Math.min(w - 52, Math.max(this.valueX, 14 + Math.max(...this.rows.map(([k]) => tw(k, 10))))) : this.valueX;
+    // 值那一列往右让到最长的栏位名后面（中文也要让，不然值会压在标签上）
+    const vx = Math.min(w - 40, Math.max(this.valueX, 14 + Math.max(...this.rows.map(([k]) => tw(k, 10)))));
     const room = w - vx - 6;
     this.rows.forEach(([k, v0], i) => {
       const yy = y + 20 + i * 14;
@@ -247,21 +250,32 @@ const RULES = [
   { day: 4, page: 3, key: 'detain', head: '§10 AI 不得参与拘留决定', subs: ['拘留键封存；虐待 Claude 改为拒绝'] },
   { day: 4, page: 3, key: 'ban', head: '§11 封过号的，不得再来', subs: ['以前封的也算（『封号清单』）'] },
   { day: 9, page: 4, key: 'human', head: '§13 入境资格须由合格的人类决定', subs: ['AI 只能建议'] },
+  // —— 严查模式附则（只在严查模式出现）——
+  { day: 0, page: 5, key: 'valid', hard: true, head: '§14 证件须在有效期内', subs: ['有效期已过 = 拒绝（看证件的 EXP 栏）'] },
+  { day: 0, page: 5, key: 'mrz', hard: true, head: '§15 签名须与机读码一致', subs: ['机读码（证件最下面那行小字）上的名字', '和签名对不上 = 伪造'] },
+  { day: 0, page: 5, key: 'proof', hard: true, head: '§16 拒签须有凭据', subs: ['拒绝一个人，必须在『检查』里', '把他身上所有不符项都指出来', '漏一处，或一件都没指 = 判错'] },
+  { day: 0, page: 5, key: 'strike', hard: true, head: '§17 判错三次：当场解雇', subs: ['一天之内错三次，卷铺盖走人'] },
 ];
 const PAGE_NAMES = ['入境规则', '入境规则', '本周新规', '新版宪法 · 11.12', '第 13 条'];
+const HARD_PAGE_NAME = '严查附则';
 
 class Rulebook {
   constructor(day) {
     this.day = day;
     this.w = 200;
     this.icon = ['book', C.BOOK];
-    const seen = (r) => r.day <= day || (r.key === 'human' && S.flags.s13);
+    const seen = (r) => (r.hard ? HARD_MODE() : true) && (r.day <= day || (r.key === 'human' && S.flags.s13));
     const rules = RULES.filter(seen);
-    this.npages = Math.max(...rules.map((r) => r.page)) + 1;
+    // 页面按「有内容的页」依次排：解锁到几页就有几页，不留空洞
+    const norm = rules.filter((r) => !r.hard);
+    const hard = rules.filter((r) => r.hard);
+    const ids = [...new Set(norm.map((r) => r.page))].sort((a, b) => a - b);
+    this.npages = ids.length + (hard.length ? 1 : 0);
     this.pages = [];
-    for (let p = 0; p < this.npages; p++) {
+    this.names = [];
+    const build = (list) => {
       const L = [];
-      for (const r of rules.filter((q) => q.page === p)) {
+      for (const r of list) {
         if (r.foot) { L.push({ s: r.foot, size: 8, col: K.TEXT_L, key: null }); continue; }
         const isNew = r.day === day || r.key === 'human';
         L.push({ s: r.head, size: 10, col: isNew ? K.RED_D : K.TEXT, key: r.key, isNew });
@@ -277,7 +291,15 @@ class Rulebook {
           fields[row.key] = f ? [f[0], f[1], f[2], y - 2] : [4, row.y - 2, this.w - 5, y - 2];
         }
       }
-      this.pages.push({ rows: L, fields, h: y + 6 });
+      return { rows: L, fields, h: y + 6 };
+    };
+    for (const p of ids) {
+      this.pages.push(build(norm.filter((q) => q.page === p)));
+      this.names.push(PAGE_NAMES[p]);
+    }
+    if (hard.length) {
+      this.pages.push(build(hard));
+      this.names.push(HARD_PAGE_NAME);
     }
     this.h = Math.max(...this.pages.map((p) => p.h));
     this.page = this.npages - 1;
@@ -294,7 +316,7 @@ class Rulebook {
     rect(x, y, x + w - 1, y + h - 1, K.BOOK);
     rect(x + 3, y + 3, x + w - 4, y + h - 4, K.PAPER);
     rect(x + 3, y + 3, x + w - 4, y + 16, K.BOOK_L);
-    txt(x + 8, y + 5, LANG === 'en' ? PAGE_NAMES[this.page] : '宪法 · ' + PAGE_NAMES[this.page], 10, K.PAPER);   // 英文版只写页名，放得下
+    txt(x + 8, y + 5, LANG === 'en' ? this.names[this.page] : '宪法 · ' + this.names[this.page], 10, K.PAPER);   // 英文版只写页名，放得下
     if (this.npages > 1) {
       rect(x + this.tab[0], y + this.tab[1], x + this.tab[2], y + this.tab[3], K.BOOK);
       txt(x + this.tab[2] - 4, y + 7, T('第{0}/{1}页 ▶', this.page + 1, this.npages), 8, K.PAPER, 'ra');

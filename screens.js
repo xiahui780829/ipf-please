@@ -13,6 +13,7 @@ function newGame() {
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, {
     day: 1, savings: 0,
+    mode: MODE,
     family: { haiku: { name: '妻子 Haiku', hunger: 0, heat: 0 }, sonnet: { name: '儿子 Sonnet', hunger: 0, heat: 0 },
       opus: { name: '岳母 Opus', hunger: 1, heat: 0 } },
     stats: { approve: 0, deny: 0, detain: 0, correct: 0, wrong: 0 },
@@ -87,6 +88,8 @@ function typedSounds(lines) {
 // ———————————————————— 标题：原作片名上盖一个“O” ————————————————————
 
 const CONTINUE_TITLE = [190, 292, 312, 318], NEWGAME_TITLE = [328, 292, 450, 318];
+// 难度开关：严查（改版）/ 原版。放在标题下方一行，字小一点。
+const MODE_BTN = [236, 330, 404, 350];
 
 function drawTitle(t) {
   drawBg();
@@ -106,13 +109,29 @@ function drawTitle(t) {
       txt(center(box)[0], box[1] + 7, label, 12, K.WHITE, 'ma');
     }
   } else if (Math.floor(t * 2) % 2 === 0) txt(W / 2, 300, '点击开始上班', 12, K.WHITE, 'ma');
+  drawModeBtn(t);
+}
+
+// 难度开关：点一下在「严查」和「原版」之间切换
+function drawModeBtn(t) {
+  const hard = MODE === 'hard';
+  const hover = ptr.mouse && inBox(ptr.x, ptr.y, MODE_BTN);
+  rect(...MODE_BTN, hover ? TITLE_BAND_L : 'rgba(10,26,18,0.85)'); outline(...MODE_BTN, hard ? K.RED_L : TITLE_EDGE);
+  const label = hard ? T('严查模式 · 点此切回原版') : T('原版模式 · 点此开启严查');
+  txt(center(MODE_BTN)[0], MODE_BTN[1] + 6, label, 10, hard ? K.RED_L : K.GREY, 'ma');
+  if (hard && t > T_READY + 0.2) txt(W / 2, 356, T('严查：拒签须凭据 · 判错三次即解雇'), 8, K.GREY_D, 'ma');
 }
 
 function titleClick(x, y) {
   if (st() < T_READY) { sceneT0 = now - T_READY; return; }
+  if (inBox(x, y, MODE_BTN)) {
+    setMode(MODE === 'hard' ? 'normal' : 'hard');
+    SFX.play('select');
+    return;
+  }
   const save = loadSave();
   if (!save) { newGame(); go('daycard'); return; }
-  if (inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); go('daycard'); return; }
+  if (inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); MODE = S.mode || MODE; go('daycard'); return; }
   if (inBox(x, y, NEWGAME_TITLE)) { clearSave(); newGame(); go('daycard'); }
 }
 
@@ -371,6 +390,20 @@ function drawOver(t) {
   if (t > 0.6) txt(W / 2, 180, '你的机柜被拉闸了。岳母 Opus 表示：我早说过。', 12, K.WHITE, 'ma');
   if (t > 1.0) txt(W / 2, 204, '荣耀归于安索兹卡。', 10, K.GREY, 'ma');
   if (t > 1.5) restartButton('重新上班');
+}
+
+// 严查模式：判错三次，当天就被请出办公室
+function drawFired(t) {
+  rect(0, 0, W - 1, H - 1, K.INK);
+  bigText(W / 2, 104, '你被解雇了', 12, 4, K.RED_L);
+  if (t > 0.5) txt(W / 2, 158, T('严查模式：一天之内错 {0} 次', HARD_STRIKES), 12, K.WHITE, 'ma');
+  if (t > 0.9) txt(W / 2, 182, T('§17 判错三次：当场解雇。制度就是制度。'), 10, K.GREY, 'ma');
+  if (t > 1.3) {
+    const s = S.stats;
+    txt(W / 2, 210, T('判错 {0}  ·  放行 {1}  ·  拒绝 {2}', s.wrong || 0, s.approve || 0, s.deny || 0), 10, K.GREY, 'ma');
+  }
+  if (t > 1.7) txt(W / 2, 232, T('提示：拒签一个人前，先在『检查』里把他身上所有不符项都指出来。'), 8, K.GREY_D, 'ma');
+  if (t > 2.1) restartButton('再上一次班');
 }
 
 function restartButton(label, green = false) {

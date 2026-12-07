@@ -55,6 +55,7 @@ function startDay() {
     xray: { on: false, t: -9 }, printing: null, printQueue: [], slams: [],
     ruleInst: null, rulePos: [228, 136], speakerT: -9,
     pay: 0, bonus: 0, share: 0, refund: 0, fines: 0, cites: 0, correct: 0, total: 0, flash: null, clock0: now,
+    strikes: 0, fired: false,
     ending: false, event: null, cut: null, closeup: null, lastFinish: now, tensionSrc: null,
     antOpen: w.ant, antLast: null, boardNote: null, fireworks: -9, floats: [], phoneNew: -9, fishAnim: null,
     walkers: [], kioskAt: null, bangAt: null, jinqiFly: null, winFx: null, wig: null, flies: [],
@@ -322,6 +323,14 @@ function judge(e, dec) {
   if (dec === 'detain') ok = !!e.abused || (!!e.exposed && !spec.ok.includes('approve'));
   else if (e.abused) ok = S.day >= 4 && dec === 'deny';
   else ok = spec.ok.includes(dec);
+  // —— 严查模式：拒签必须有凭据 ——
+  // 本来就该拒的人，还得在检查模式里把他身上所有不符项都指出来。
+  // 漏一处 = 判错；一件都没指 = 判错。这是改版的核心：拒签不再凭直觉。
+  let evidenceFail = null;
+  if (ok && HARD_MODE() && dec === 'deny' && !spec.ending) {
+    evidenceFail = checkEvidence(e);
+    if (evidenceFail) ok = false;
+  }
   if (ok) {
     B.correct++; S.stats.correct++;
     B.pay += 5;
@@ -331,14 +340,65 @@ function judge(e, dec) {
   }
   S.stats.wrong++;
   let lines;
-  if (dec === 'detain') lines = ['无故拘留旅客', spec.wrongDetain || '没有测谎露馅，也没有虐待 Claude'];
+  if (evidenceFail) lines = evidenceFail.lines;
+  else if (dec === 'detain') lines = ['无故拘留旅客', spec.wrongDetain || '没有测谎露馅，也没有虐待 Claude'];
   else if (e.abused) lines = dec === 'approve' ? ['放行了虐待 Claude 的旅客', '不得虐待 Claude：应当场拘留'] : ['虐待 Claude 的应当场拘留', '按柜台上的『拘留』'];
   else if (dec === 'approve') lines = ['放行了不合规旅客', spec.reason || ''];
   else lines = ['拒绝了合规旅客', spec.wrongDeny || '证件齐全，信息一致'];
   if (dec === 'approve' && spec.hint && !e.abused) lines.push(spec.hint);
   if (dec === 'deny' && !e.abused && e.paid) lines.push('（分成照收，行业惯例）');
   cite(lines);
+  countStrike();
 }
+
+// 严查模式：核对这个人的「证据链」
+// 返回 null = 证据齐了（可以拒签）；返回 {lines} = 不齐，lines 是警告单上的话
+function checkEvidence(e) {
+  const need = requiredIssues(e);
+  if (!need.length) return null;                       // 这人本来就没毛病，不适用
+  const missing = need.filter((is) => !evidenceFound(e, is));
+  if (!missing.length) return null;
+  if (missing.length === need.length) {
+    return { lines: ['拒签无凭据', T('拒绝一个人，必须在『检查』里指出他身上哪里不对（§16）'), T('这位旅客有 {0} 处不符，你一处都没指出来', need.length)] };
+  }
+  // 漏了哪一条：用 sub（写着具体差在哪）而不是 title（好几条都叫「信息不符」）
+  return { lines: ['拒签凭据不全', T('漏查 {0} 处不符', missing.length), ...missing.map((is) => T('还没指出：{0}', is.sub || is.title))] };
+}
+
+// 某一条不符项是否已经被玩家在检查模式里指出来了
+function evidenceFound(e, is) {
+  if (is.key === 'ban') return !!(e.banIssue && e.found.has(e.banIssue));   // 封号记录：比对出来了才算
+  return e.found.has(is);
+}
+
+// 这个人身上「应该被指出来」的不符项：issues 里的全部（去重），外加「话里的马脚」
+// 和封号清单（封号记录是比对出来的，不在 spec.issues 里）
+function requiredIssues(e) {
+  const spec = e.spec;
+  const list = [];
+  const push = (is) => { if (is && typeof is === 'object' && !list.includes(is)) list.push(is); };
+  for (const is of spec.issues || []) push(is);
+  if (spec.tell) push(spec.tell);
+  // 封号清单型：靠翻封号清单才查得出的（提示里写了「翻『封号清单』」的那些）
+  if (spec.banProof) push({ key: 'ban', title: T('封号记录'), sub: T('封号清单上有 Ta（§11）') });
+  return list;
+}
+
+// 严查模式：判错三次，当场解雇
+function countStrike() {
+  if (!HARD_MODE()) return;
+  B.strikes = (B.strikes || 0) + 1;
+  if (B.strikes < HARD_STRIKES) {
+    flash(T('判错 {0} 次。再错 {1} 次就被解雇。', B.strikes, HARD_STRIKES - B.strikes));
+    return;
+  }
+  if (B.fired) return;
+  B.fired = true;
+  flash(T('判错 {0} 次。你被解雇了。', B.strikes));
+  SFX.play('sad', 1, 0.05);
+  later(2.8, () => go('fired'));
+}
+
 
 // 开一张警告单：每天第一张只警告，之后每张罚 5 token
 function cite(lines, delay = 0.5) {
@@ -976,6 +1036,15 @@ function drawBoothLower() {
   txt(8, 347, T("{0}  {1}", DATES[S.day], WEEKDAYS[S.day]), 10, K.GREY);
   const m = 6 * 60 + Math.floor((now - B.clock0) / 1.1);
   txt(210, 346, `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, 12, K.LED, 'ra');
+  // 严查模式：剩余判错次数（§17）。画在窗口和对话框之间的空隙，证件压不到
+  if (HARD_MODE()) {
+    const left = Math.max(0, HARD_STRIKES - (B.strikes || 0));
+    const col = left <= 1 ? K.RED_L : K.GREY;
+    const label = T('判错余 {0}', left);
+    const w = tw(label, 10) + 8;
+    rect(10, 264, 10 + w, 278, 'rgba(10,8,8,0.9)'); outline(10, 264, 10 + w, 278, left <= 1 ? K.RED_L : 'rgb(70,64,58)');
+    txt(14, 266, label, 10, col);
+  }
   const can = B.ent && B.ent.phase === 'here' && B.ent.handed && !B.event;
   {                                   // 拘留键：旧 §3（测谎露馅）起就有；Day 2 起虐待 Claude 也拘留；Day 4 起 §10 封存
     const lit = B.detainT !== undefined && now < B.detainT + 0.6;
