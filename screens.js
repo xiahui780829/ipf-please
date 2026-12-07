@@ -417,7 +417,7 @@ function restartButton(label, green = false) {
 const BILI_URL = 'https://space.bilibili.com/3707008398134122';
 const PORTALS = [
   { label: '◀ 先玩前作《IP, PLEASE》', url: 'https://ip-please.github.io/', hot: [K.RED_D, K.RED, K.RED_L], titleOnly: true },   // 片尾不再往回指
-  { label: 'GitHub', icon: 'github', url: 'https://github.com/ipo-please/ipo-please.github.io' },
+  { label: 'GitHub', icon: 'github', url: 'https://github.com/xiahui780829/ipo-please' },
   { label: 'B站主页', icon: 'bili', url: BILI_URL },
 ];
 const PORTAL_SIZE = 10, PORTAL_LH = 15;

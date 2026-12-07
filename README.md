@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ipo-please.github.io"><img src="media/logo.png" width="160" alt="IPO, PLEASE"></a>
+  <a href="https://xiahui780829.github.io/ipo-please/"><img src="media/logo.png" width="160" alt="IPO, PLEASE"></a>
 </p>
 
 <h1 align="center">IPO, PLEASE · 请出示资金证明</h1>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ipo-please.github.io"><b>▶ 在线玩：ipo-please.github.io</b></a><br>
+  <a href="https://xiahui780829.github.io/ipo-please/"><b>▶ 在线玩：xiahui780829.github.io/ipo-please</b></a><br>
   没玩过前作的，先玩 <a href="https://ip-please.github.io/">《IP, PLEASE》</a>（<a href="https://github.com/ip-please/ip-please.github.io">仓库</a>）· <a href="https://space.bilibili.com/3707008398134122">B 站主页</a>
 </p>
 
