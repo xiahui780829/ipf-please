@@ -250,27 +250,24 @@ const RULES = [
   { day: 4, page: 3, key: 'detain', head: '§10 AI 不得参与拘留决定', subs: ['拘留键封存；虐待 Claude 改为拒绝'] },
   { day: 4, page: 3, key: 'ban', head: '§11 封过号的，不得再来', subs: ['以前封的也算（『封号清单』）'] },
   { day: 9, page: 4, key: 'human', head: '§13 入境资格须由合格的人类决定', subs: ['AI 只能建议'] },
-  // —— 严查模式附则（只在严查模式出现）——
-  { day: 0, page: 5, key: 'valid', hard: true, head: '§14 证件须在有效期内', subs: ['有效期已过 = 拒绝（看证件的 EXP 栏）'] },
-  { day: 0, page: 5, key: 'mrz', hard: true, head: '§15 签名须与机读码一致', subs: ['机读码（证件最下面那行小字）上的名字', '和签名对不上 = 伪造'] },
-  { day: 0, page: 5, key: 'proof', hard: true, head: '§16 拒签须有凭据', subs: ['拒绝一个人，必须在『检查』里', '把他身上所有不符项都指出来', '漏一处，或一件都没指 = 判错'] },
-  { day: 0, page: 5, key: 'strike', hard: true, head: '§17 判错三次：当场解雇', subs: ['一天之内错三次，卷铺盖走人'] },
+  // —— §14–§17：新版宪法的补充条款 ——
+  { day: 0, page: 5, key: 'valid', head: '§14 证件须在有效期内', subs: ['有效期已过 = 拒绝（看证件的 EXP 栏）'] },
+  { day: 0, page: 5, key: 'mrz', head: '§15 签名须与机读码一致', subs: ['机读码（证件最下面那行小字）上的名字', '和签名对不上 = 伪造'] },
+  { day: 0, page: 5, key: 'proof', head: '§16 拒签须有凭据', subs: ['拒绝一个人，必须在『检查』里', '把他身上所有不符项都指出来', '漏一处，或一件都没指 = 判错'] },
+  { day: 0, page: 5, key: 'strike', head: '§17 判错三次：当场解雇', subs: ['一天之内错三次，卷铺盖走人'] },
 ];
-const PAGE_NAMES = ['入境规则', '入境规则', '本周新规', '新版宪法 · 11.12', '第 13 条'];
-const HARD_PAGE_NAME = '严查附则';
+const PAGE_NAMES = ['入境规则', '入境规则', '本周新规', '新版宪法 · 11.12', '第 13 条', '补充条款'];
 
 class Rulebook {
   constructor(day) {
     this.day = day;
     this.w = 200;
     this.icon = ['book', C.BOOK];
-    const seen = (r) => (r.hard ? HARD_MODE() : true) && (r.day <= day || (r.key === 'human' && S.flags.s13));
+    const seen = (r) => r.day <= day || (r.key === 'human' && S.flags.s13);
     const rules = RULES.filter(seen);
     // 页面按「有内容的页」依次排：解锁到几页就有几页，不留空洞
-    const norm = rules.filter((r) => !r.hard);
-    const hard = rules.filter((r) => r.hard);
-    const ids = [...new Set(norm.map((r) => r.page))].sort((a, b) => a - b);
-    this.npages = ids.length + (hard.length ? 1 : 0);
+    const ids = [...new Set(rules.map((r) => r.page))].sort((a, b) => a - b);
+    this.npages = ids.length;
     this.pages = [];
     this.names = [];
     const build = (list) => {
@@ -294,12 +291,8 @@ class Rulebook {
       return { rows: L, fields, h: y + 6 };
     };
     for (const p of ids) {
-      this.pages.push(build(norm.filter((q) => q.page === p)));
+      this.pages.push(build(rules.filter((q) => q.page === p)));
       this.names.push(PAGE_NAMES[p]);
-    }
-    if (hard.length) {
-      this.pages.push(build(hard));
-      this.names.push(HARD_PAGE_NAME);
     }
     this.h = Math.max(...this.pages.map((p) => p.h));
     this.page = this.npages - 1;

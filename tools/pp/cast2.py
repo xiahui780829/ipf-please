@@ -1,4 +1,4 @@
-"""《IPO, PLEASE》新角色（和 video/film.py 里的一模一样，游戏和视频长得一样）。"""
+"""《IPF, PLEASE》新角色（和 video/film.py 里的一模一样，游戏和视频长得一样）。"""
 from . import cast
 from .people import Person
 

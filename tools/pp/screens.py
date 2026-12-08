@@ -60,7 +60,7 @@ class TypeScene(Scene):
         return out
 
 
-TITLE = "IPO, PLEASE"
+TITLE = "IPF, PLEASE"
 SUBTITLE = "请出示资金证明"
 # 标题画面用封面的绿（股价涨的绿），不再用冷红；「O」和「资金证明」直接显示，不盖章
 TITLE_BAND, TITLE_BAND_D, TITLE_EDGE, TITLE_GOLD = (22, 64, 44), (18, 50, 36), (52, 132, 84), (246, 214, 110)
@@ -95,7 +95,7 @@ class TitleScene(Scene):
         d.ellipse([298, 62, 342, 106], fill=TITLE_BAND_D)
         d.ellipse([298, 62, 342, 106], outline=CLAUDE)
         spark(d, 320, 84, CLAUDE_L, k=2)
-        big_text(img, W // 2, 140, "IPO, PLEASE", 12, 4, WHITE, shadow=INK)
+        big_text(img, W // 2, 140, "IPF, PLEASE", 12, 4, WHITE, shadow=INK)
         if t >= 0.6 and self.sub:
             big_text(img, W // 2, 232, SUBTITLE, 12, 2, TITLE_GOLD, shadow=INK)
         if t >= T_TAG:

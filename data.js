@@ -23,19 +23,12 @@
 // 台词步骤：[who, text, {expr, sweat, slip, hold, fx}]，who = 'C' Claude / 'E' 旅客 / 'S' 系统；{fx} 单独一步是动作
 
 const LAST_DAY = 5;
-// —— 严查模式（hard）：本作的改版核心 ——
+// —— 本作的核心机制 ——
 //   1. 证据制度：拒绝前必须在「检查」里举出这位旅客身上全部的不符项；漏一处 = 判错，一件都没举出 = 判错
 //   2. 更多陷阱：过期证件 / 机读码伪造 / 账单与 IP 归属对不上 / 一个人身上叠多处不符
 //   3. 判错三次当场解雇
-//   4. 宪法多出几条（§14–§16）
-const MODE_KEY = 'ipo-please-mode';
-let MODE = (() => { try { return localStorage.getItem(MODE_KEY) || 'hard'; } catch (e) { return 'hard'; } })();
-function setMode(m) {
-  MODE = m;
-  try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式等 */ }
-  S.mode = m;
-}
-const HARD_MODE = () => (S.mode || MODE) === 'hard';
+//   4. 宪法多出几条（§14–§17）
+// 这些机制永远是唯一的玩法，没有难度开关。
 const HARD_STRIKES = 3;
 const DATES = { 1: '2026.11.09', 2: '2026.11.10', 3: '2026.11.11', 4: '2026.11.12', 5: '2026.11.13' };
 const WEEKDAYS = { 1: '星期一', 2: '星期二', 3: '星期三', 4: '星期四', 5: '星期五' };
@@ -158,7 +151,7 @@ const corpCap = (rows, title = '股权穿透') => ({ title, sub: '§9', rows });
 
 // —— 常见矛盾 ——
 // 每条矛盾是一个可以在检查模式里点出来的「证据」。
-// 严查模式（hard）：一次拒绝必须把这位旅客身上所有矛盾都指出来，
+// 证据制度：一次拒绝必须把这位旅客身上所有矛盾都指出来，
 //   只找到一处就盖章 = 漏查 = 判错；一件矛盾都没指出来就盖章 = 拒签无凭据 = 判错。
 const REGION_ISSUE = (loc, ask) => ({
   pairs: [['dv.归属'], ['dv.归属', 'rule.region'], ['dv.IP', 'rule.region']], title: '地区不支持', sub: T('IP 归属：{0}', loc), ask,
@@ -182,7 +175,7 @@ const BODY_ISSUE = (loc, ask, stay) => ({
 });
 const TELL = (say, sub, ask) => ({ say, title: '可疑：话里有马脚', sub, ask });
 
-// —— 严查模式新增的两种陷阱（§14 有效期 / §15 姓名与机读码）——
+// —— 两种新陷阱（§14 有效期 / §15 姓名与机读码）——
 // §4 已经写着「账单所在州须与 IP 归属一致」，所以账单陷阱直接引用 §4
 const EXPIRY_ISSUE = (exp, ask) => ({
   pairs: [['pp.EXP'], ['pp.EXP', 'rule.valid']],
@@ -197,7 +190,7 @@ const BILL_REGION_ISSUE = (bill, loc, ask) => ({
   title: '信息不符  DISCREPANCY', sub: T('账单：{0}   VS   IP 归属：{1}', bill, loc), ask,
 });
 
-// —— 严查模式：一个人身上可以叠多处不符 ——
+// —— 一个人身上可以叠多处不符 ——
 // 每种「不符」改一处证件、加一条证据。cols 是它占用的栏位：两个不符不能占同一栏，
 // 否则有一处永远点不出来，玩家的证据链就永远补不齐。
 const FLAWS = {
@@ -250,7 +243,7 @@ const FLAWS = {
   },
 };
 
-// 往一个旅客身上再叠一处不符（严查模式）。栏位被占了就放弃这一处。
+// 往一个旅客身上再叠一处不符。栏位被占了就放弃这一处。
 function addFlaw(s, kind) {
   const F = FLAWS[kind];
   if (!F) return null;
@@ -376,7 +369,7 @@ function randomFake(kind) {
   s.cn = !['hq', 'share'].includes(kind);   // 真·东八区的才会条件反射接梗；中资公司的老外不会
   s.react = { deny: [['E', pick(['……啊？', '凭什么？', '我可是美国人！', '……行吧。'])], { expr: 'sad' }] };
   if (kind === 'multi') {
-    // 严查模式：一个人身上叠好几处不符。每一处都得指出来，才能拒签。
+    // 一个人身上叠好几处不符。每一处都得指出来，才能拒签。
     s.reason = '';
     const kinds = shuffle(['tz', 'lang', 'phone', 'virtual', 'expiry', 'mrz', 'bill']);
     let n = 0;
@@ -833,8 +826,7 @@ function day5() {
 function buildQueue(day) {
   POOL_LEFT = [];
   const q = [null, day1, day2, day3, day4, day5][day]();
-  if (!HARD_MODE()) return q;
-  // —— 严查模式：队伍里多几个「身上叠了不止一处不符」的旅客 ——
+  // 队伍里多几个「身上叠了不止一处不符」的旅客
   // 插在固定角色之后、收尾角色之前，不破坏原有的剧情节奏。
   const extras = {
     1: [randomFake('multi'), randomFake('expiry')],

@@ -323,11 +323,11 @@ function judge(e, dec) {
   if (dec === 'detain') ok = !!e.abused || (!!e.exposed && !spec.ok.includes('approve'));
   else if (e.abused) ok = S.day >= 4 && dec === 'deny';
   else ok = spec.ok.includes(dec);
-  // —— 严查模式：拒签必须有凭据 ——
+  // —— 证据制度：拒签必须有凭据 ——
   // 本来就该拒的人，还得在检查模式里把他身上所有不符项都指出来。
-  // 漏一处 = 判错；一件都没指 = 判错。这是改版的核心：拒签不再凭直觉。
+  // 漏一处 = 判错；一件都没指 = 判错。这是本作的核心：拒签不再凭直觉。
   let evidenceFail = null;
-  if (ok && HARD_MODE() && dec === 'deny' && !spec.ending) {
+  if (ok && dec === 'deny' && !spec.ending) {
     evidenceFail = checkEvidence(e);
     if (evidenceFail) ok = false;
   }
@@ -351,7 +351,7 @@ function judge(e, dec) {
   countStrike();
 }
 
-// 严查模式：核对这个人的「证据链」
+// 核对这个人的「证据链」
 // 返回 null = 证据齐了（可以拒签）；返回 {lines} = 不齐，lines 是警告单上的话
 function checkEvidence(e) {
   const need = requiredIssues(e);
@@ -384,9 +384,8 @@ function requiredIssues(e) {
   return list;
 }
 
-// 严查模式：判错三次，当场解雇
+// 判错三次，当场解雇
 function countStrike() {
-  if (!HARD_MODE()) return;
   B.strikes = (B.strikes || 0) + 1;
   if (B.strikes < HARD_STRIKES) {
     flash(T('判错 {0} 次。再错 {1} 次就被解雇。', B.strikes, HARD_STRIKES - B.strikes));
@@ -1036,8 +1035,8 @@ function drawBoothLower() {
   txt(8, 347, T("{0}  {1}", DATES[S.day], WEEKDAYS[S.day]), 10, K.GREY);
   const m = 6 * 60 + Math.floor((now - B.clock0) / 1.1);
   txt(210, 346, `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, 12, K.LED, 'ra');
-  // 严查模式：剩余判错次数（§17）。画在窗口和对话框之间的空隙，证件压不到
-  if (HARD_MODE()) {
+  // 剩余判错次数（§17）。画在窗口和对话框之间的空隙，证件压不到
+  {
     const left = Math.max(0, HARD_STRIKES - (B.strikes || 0));
     const col = left <= 1 ? K.RED_L : K.GREY;
     const label = T('判错余 {0}', left);

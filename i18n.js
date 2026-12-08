@@ -64,13 +64,13 @@ function setLang(l) {
 function applyDomLang() {
   const root = document.documentElement;
   root.lang = LANG === 'en' ? 'en' : 'zh-CN';
-  document.title = T('IPO, PLEASE · 请出示资金证明');
+  document.title = T('IPF, PLEASE · 请出示资金证明');
   for (const el of document.querySelectorAll('#full, #rotate div, #rotate small, #rotate button')) {
     if (el.dataset.zh === undefined) el.dataset.zh = el.textContent;
     el.textContent = T(el.dataset.zh);
   }
   const cv = document.getElementById('game');
-  if (cv) cv.setAttribute('aria-label', T('IPO, PLEASE 游戏画面'));
+  if (cv) cv.setAttribute('aria-label', T('IPF, PLEASE 游戏画面'));
   updateMuteLabel();
 }
 
@@ -138,7 +138,7 @@ function drawLangPick() {
   drawBg();
   darken(0.86);
   spr('title_emblem', 298, 12);
-  rawBig(W / 2, 64, 'IPO, PLEASE', 12, 3, K.WHITE, K.INK);
+  rawBig(W / 2, 64, 'IPF, PLEASE', 12, 3, K.WHITE, K.INK);
   rawTxt(W / 2, 106, '请出示你的语言 · LANGUAGE, PLEASE', 10, K.CLAUDE_L, 'ma');
   drawLangCard('zh');
   drawLangCard('en');

@@ -58,14 +58,6 @@ const INIT = `(() => {
   await tick(4); await shot('intro');
   await click(320, 200); await tick(1.6); await shot('title-o');
   await tick(1.6); await shot('title');
-  // 难度开关：MODE=normal 走原版，hard 走严查模式（默认 hard）
-  const HARD = (process.env.MODE || 'hard') !== 'normal';
-  if (!HARD) {
-    const mb = await ev(() => MODE_BTN);
-    await click((mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2);
-    await tick(0.3);
-  }
-  log('模式：', await ev(() => MODE));
   await click(320, 300);
 
   const center = (b) => [Math.floor((b[0] + b[2]) / 2), Math.floor((b[1] + b[3]) / 2)];
@@ -132,7 +124,7 @@ const INIT = `(() => {
 
   const mistakes = new Set((process.env.MISTAKES || '').split(',').filter(Boolean));
 
-  // 严查模式：把这位旅客身上所有不符项都找出来（否则拒签会因凭据不全被判错）
+  // 把这位旅客身上所有不符项都找出来（否则拒签会因凭据不全被判错）
   //   issue 的 pairs 里若含 rule.*，单点出错那一栏就够了（游戏里的减负设计）
   //   注意：不能一条一询问 —— 询问会关掉检查模式，剩下的 issue 就点不出来了
   async function findAllIssues(name) {
@@ -219,8 +211,8 @@ const INIT = `(() => {
       return;
     }
     if (info.xray) { await click(...center(BTN.XRAY_BTN)); await tick(1); await inspect(name, [info.xray], true); await idle(); await click(...center(BTN.XRAY_BTN)); }
-    else if (HARD && (info.issue || info.hasTell)) {
-      // 严查模式：所有不符项（含话里的马脚）都要指出来，否则拒签凭据不全
+    else if (info.issue || info.hasTell) {
+      // 所有不符项（含话里的马脚）都要指出来，否则拒签凭据不全
       if (info.limit) await waitFor(() => B.docs.some((d) => d.key === 'rc' && d.doc.fields['支付方式']), 10);
       if (info.issue) await findAllIssues(name);
       if (info.hasTell) { await inspect(name, [`say:${info.tell}`], true); await idle(); }

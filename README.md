@@ -1,8 +1,8 @@
 <p align="center">
-  <a href="https://xiahui780829.github.io/ipo-please/"><img src="media/logo.png" width="160" alt="IPO, PLEASE"></a>
+  <a href="https://xiahui780829.github.io/ipo-please/"><img src="media/logo.png" width="160" alt="IPF, PLEASE"></a>
 </p>
 
-<h1 align="center">IPO, PLEASE · 请出示资金证明</h1>
+<h1 align="center">IPF, PLEASE · 请出示资金证明</h1>
 
 <p align="center">
   <b>简体中文</b> · <a href="README.en.md">English</a>
@@ -49,20 +49,20 @@ python3 -m http.server 8952      # 仓库根目录，然后打开 http://localho
 | 4 | 11.12 | 新版宪法：§8 总部 · §9 股东 · §10 AI 不得拘留 · §11 封号清单（以前封的也算）；企查 | 大肥鱼（你不能拘留我了）、John（两万亿）、东京润哥、德州人、戴眼罩的乔治 |
 | 5 | 11.13 | 换号：被封的人伪装回来 | 套头套的鲸鱼娘、乔治终版、作者（§13）、结局 |
 
-## 严查模式（改版）
+## 玩法规则
 
-在标题页左下角可以切换**严查模式 / 原版模式**（存在 `localStorage`，记住你的选择）。默认是严查模式。原版模式一字未改，行为与改动前完全一致。
+本作只有一套规则，没有难度开关：拒签必须拿出凭据，判错三次就走人。
 
-严查模式加了四条机制：
+宪法多了四条：
 
-| 机制 | 规则 |
+| 条款 | 规则 |
 |---|---|
 | **§14 证件须在有效期内** | 护照 / 证件的 EXP 栏过期 = 不符项 |
 | **§15 签名须与机读码一致** | 护照底部机读码（MRZ）上的名字和签名对不上 = 伪造 |
 | **§16 拒签须有凭据** | 拒绝一个人，必须在「检查」模式里把他身上**所有**不符项都指出来；漏一处，或一件都没指 = 判错 |
 | **§17 判错三次：当场解雇** | 一天之内错三次，卷铺盖走人（柜台左下角实时显示剩余次数） |
 
-另外新增了更多陷阱：**账单与 IP 归属不符**（人在 A 城、账单开在 B 城）、**一个人身上叠多处不符**（同一天里会有人同时踩 2–3 个坑，严查模式下每天的队列都会额外插入这类"缝合怪"）。
+另外有更多陷阱：**账单与 IP 归属不符**（人在 A 城、账单开在 B 城）、**一个人身上叠多处不符**（同一天里会有人同时踩 2–3 个坑，每天队列都会额外插入这类"缝合怪"）。
 
 被解雇后可以重开一天，进度按原作的规则重置。
 
@@ -82,7 +82,7 @@ python3 -m http.server 8952      # 仓库根目录，然后打开 http://localho
 | `i18n.js` | 语言：选语言画面、T() 查表；英文模式下 gfx.js 画字前自动查表 |
 | `en.js` | 英文译文（键是中文原句）、原样保留的中文（露馅的那句）、每天报纸的译注 |
 | `assets.js` | 预渲染的人物、背景、字形图集（由 `tools/build_assets.py` 生成，不要手改） |
-| `tools/` | `pp/` 是像素画法（和视频共用），`build_assets.py` 生成素材（英文版的招牌、印章、报纸配图另出 `:en`），`playtest.js` 自动试玩，`check_en.js` 查英文缺哪些译文，`audit_en.js` / `audit_zh.js` 查中英文界面有没有字出界，`check_evidence.js` 查严查模式的每条不符项是否真的点得到，`probe_hard.js` 探针，`test_fired.js` 三振解雇测试，`record_gif.js` + `make_media.py` 生成 `media/` |
+| `tools/` | `pp/` 是像素画法（和视频共用），`build_assets.py` 生成素材（英文版的招牌、印章、报纸配图另出 `:en`），`playtest.js` 自动试玩，`check_en.js` 查英文缺哪些译文，`audit_en.js` / `audit_zh.js` 查中英文界面有没有字出界，`check_evidence.js` 查每条不符项是否真的点得到，`record_gif.js` + `make_media.py` 生成 `media/` |
 | `media/` | README 用的 logo、游戏动图，以及链接分享卡片 `og.png` |
 
 ## 英文版

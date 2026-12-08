@@ -32,7 +32,7 @@ def logo():
     d = draw(im)
     emblem(d, 40, 26, 21)
     d.rectangle([0, 52, 79, 53], fill=TITLE_EDGE)
-    txt(d, (40, 60), "IPO, PLEASE", 12, WHITE, anchor="ma")
+    txt(d, (40, 60), "IPF, PLEASE", 12, WHITE, anchor="ma")
     im.resize((160, 160), Image.NEAREST).save(MEDIA / "logo.png")
 
 
@@ -44,12 +44,12 @@ def og(frame):
     d = draw(im)
     cx = 168
     emblem(d, cx, 58, 22)
-    big_text(im, cx, 109, "IPO, PLEASE", 12, 3, WHITE, shadow=INK)
+    big_text(im, cx, 109, "IPF, PLEASE", 12, 3, WHITE, shadow=INK)
     txt(d, (cx, 166), "A Papers, Please parody · the sequel", 10, CLAUDE_L, anchor="ma")
     txt(d, (cx, 182), "请出示资金证明", 12, TITLE_GOLD, anchor="ma")
     txt(d, (cx, 208), "Anthrotzka went public. Every ban is revenue.", 8, GREY, anchor="ma")
     txt(d, (cx, 220), "中文 / English · free, in your browser", 8, GREY, anchor="ma")
-    txt(d, (cx, 252), "ipo-please.github.io", 10, WHITE, anchor="ma")
+    txt(d, (cx, 252), "xiahui780829.github.io/ipo-please", 8, WHITE, anchor="ma")
     # 右：录屏帧（1280×720 = 游戏 2 倍）里的检查窗口 + 对白框，缩回 1 倍
     f = Image.open(frame).convert("RGB").resize((640, 360), Image.NEAREST)
     win = f.crop((6, 132, 216, 346))

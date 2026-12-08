@@ -51,8 +51,8 @@ const EN = {
   "重新上班": "Back to work",
 
   // ———————————————— 界面、宪法、警告单、工具 ————————————————
-  "IPO, PLEASE · 请出示资金证明": "IPO, PLEASE · Proof of Funds, Please",
-  "IPO, PLEASE 游戏画面": "IPO, PLEASE game screen",
+  "IPF, PLEASE · 请出示资金证明": "IPF, PLEASE · Proof of Funds, Please",
+  "IPF, PLEASE 游戏画面": "IPF, PLEASE game screen",
   "全屏": "Fullscreen",
   "◀ 先玩前作《IP, PLEASE》": "◀ Play the prequel: IP, PLEASE",
   "B站主页": "Bilibili",
@@ -173,9 +173,9 @@ const EN = {
   "新版宪法 · 11.12": "NEW, EFFECTIVE 11.12",
   "新版宪法": "NEW CONSTITUTION",
   "第 13 条": "ARTICLE 13",
-  "严查附则": "HARD MODE ADDENDUM",
+  "补充条款": "ADDITIONAL ARTICLES",
   "第{0}/{1}页 ▶": "P{0}/{1} ▶",
-  // ———————————————— 严查模式（改版） ————————————————
+  // ———————————————— §14–§17 补充条款 ————————————————
   "§14 证件须在有效期内": "§14 Papers must be valid",
   "有效期已过 = 拒绝（看证件的 EXP 栏）": "Expired = deny (check EXP)",
   "§15 签名须与机读码一致": "§15 Signature must match the MRZ",
@@ -187,9 +187,8 @@ const EN = {
   "漏一处，或一件都没指 = 判错": "Miss one, or none: judged wrong",
   "§17 判错三次：当场解雇": "§17 Three mistakes: fired",
   "一天之内错三次，卷铺盖走人": "Three mistakes in a day: out the door",
-  "严查模式 · 点此切回原版": "HARD MODE · click for the original",
-  "原版模式 · 点此开启严查": "ORIGINAL MODE · click for HARD MODE",
-  "严查：拒签须凭据 · 判错三次即解雇": "HARD: denials need evidence · three mistakes and you're fired",
+  "拒签须凭据：所有不符项都要指出来": "Denials need evidence: point out every discrepancy",
+  "判错三次，即刻解雇": "Three mistakes and you're fired",
   "证件已过期  EXPIRED": "EXPIRED",
   "有效期至 {0}：早过了": "Valid until {0}: long expired",
   "机读码上的名字和签名对不上": "The MRZ name doesn't match the signature",
@@ -228,7 +227,7 @@ const EN = {
   "判错 {0} 次。你被解雇了。": "Mistake {0}. You're fired.",
   "判错余 {0}": "Mistakes left: {0}",
   "你被解雇了": "YOU'RE FIRED",
-  "严查模式：一天之内错 {0} 次": "HARD MODE: {0} mistakes in one day",
+  "一天之内错 {0} 次": "{0} mistakes in one day",
   "§17 判错三次：当场解雇。制度就是制度。": "§17 Three mistakes: fired on the spot. That's how it works.",
   "判错 {0}  ·  放行 {1}  ·  拒绝 {2}": "Mistakes {0}  ·  Approved {1}  ·  Denied {2}",
   "提示：拒签一个人前，先在『检查』里把他身上所有不符项都指出来。": "Hint: before denying someone, point out every discrepancy they carry in [CHECK].",
