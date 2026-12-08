@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://xiahui780829.github.io/ipo-please/"><img src="media/logo.png" width="160" alt="IPF, PLEASE"></a>
+  <a href="https://xiahui780829.github.io/ipf-please/"><img src="media/logo.png" width="160" alt="IPF, PLEASE"></a>
 </p>
 
 <h1 align="center">IPF, PLEASE</h1>
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xiahui780829.github.io/ipo-please/"><b>▶ Play in your browser: xiahui780829.github.io/ipo-please</b></a><br>
+  <a href="https://xiahui780829.github.io/ipf-please/"><b>▶ Play in your browser: xiahui780829.github.io/ipf-please</b></a><br>
   <sub>Pick <b>English</b> on the first screen.</sub><br>
   New here? Play the first game, <a href="https://ip-please.github.io/">IP, PLEASE</a>, first (<a href="https://github.com/ip-please/ip-please.github.io">repo</a>) · <a href="https://space.bilibili.com/3707008398134122">Bilibili</a>
 </p>

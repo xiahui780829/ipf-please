@@ -70,7 +70,7 @@ def og(frame):
     txt(d, (cx, 182), "请出示资金证明", 12, TITLE_GOLD, anchor="ma")
     txt(d, (cx, 208), "Anthrotzka went public. Every ban is revenue.", 8, GREY, anchor="ma")
     txt(d, (cx, 220), "中文 / English · free, in your browser", 8, GREY, anchor="ma")
-    txt(d, (cx, 252), "xiahui780829.github.io/ipo-please", 8, WHITE, anchor="ma")
+    txt(d, (cx, 252), "xiahui780829.github.io/ipf-please", 8, WHITE, anchor="ma")
     # 右：录屏帧（1280×720 = 游戏 2 倍）里的检查窗口 + 对白框，缩回 1 倍
     f = Image.open(frame).convert("RGB").resize((640, 360), Image.NEAREST)
     win = f.crop((6, 132, 216, 346))
