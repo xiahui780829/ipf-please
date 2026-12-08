@@ -122,6 +122,8 @@ LANG_PICK=en PW_CORE=<playwright-core 路径> node tools/record_gif.js /tmp/gif-
 .venv/bin/python tools/make_media.py /tmp/gif-zh /tmp/gif-en      # → media/
 ```
 
+合成动图要用**完整版** ffmpeg（`palettegen` / `paletteuse` 调色板量化）。`make_media.py` 会依次找 `FFMPEG` 环境变量 → PATH 里的 `ffmpeg` → `imageio-ffmpeg` 自带的。playwright 自带的 `ffmpeg-win64.exe` 是精简版（只有 webm/mjpeg），**没有 palettegen，用不了**；`pip install imageio-ffmpeg` 可以拿到完整版。
+
 ## 致谢与许可
 
 - 致敬 Lucas Pope 的《Papers, Please》。本作是同人讽刺小品，角色均为虚构，讽刺的是“按地区、按股权封锁”这件事和各种伪装的荒诞，不针对任何民族和群体。

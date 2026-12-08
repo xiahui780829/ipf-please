@@ -4,6 +4,7 @@
   .venv/bin/python tools/make_media.py <中文帧目录> <英文帧目录>
 og.png 的右半边是中文录制时另存的 still.png（Max 哥「那我的钱呢？！」）里的检查窗口。
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,26 @@ from pp.screens import TITLE_BAND, TITLE_BAND_D, TITLE_EDGE, TITLE_GOLD, title_b
 MEDIA = ROOT / "media"
 BG = (26, 23, 23)
 FPS = 15                     # 和 record_gif.js 一致
+
+
+def ffmpeg_bin():
+    """找 ffmpeg：优先环境变量 FFMPEG，其次 PATH，最后 imageio-ffmpeg 自带的。
+    注意：playwright 自带的 ffmpeg 是精简版（只有 webm/mjpeg），没有 palettegen，不可用。"""
+    if os.environ.get("FFMPEG"):
+        return os.environ["FFMPEG"]
+    try:
+        import shutil
+        p = shutil.which("ffmpeg")
+        if p:
+            return p
+    except Exception:
+        pass
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
 
 
 def emblem(d, cx, cy, r):
@@ -62,10 +83,11 @@ def og(frame):
 
 def gif(frames, out):
     """15fps、1280×720；像素画不抖动，调色板按帧间变化统计，体积小。"""
+    ff = ffmpeg_bin()
     pal = out.with_suffix(".pal.png")
     src = ["-framerate", str(FPS), "-start_number", "0", "-i", str(Path(frames) / "f%04d.png")]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *src, "-vf", "palettegen=max_colors=96:stats_mode=diff", str(pal)], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *src, "-i", str(pal), "-lavfi",
+    subprocess.run([ff, "-v", "error", "-y", *src, "-vf", "palettegen=max_colors=96:stats_mode=diff", str(pal)], check=True)
+    subprocess.run([ff, "-v", "error", "-y", *src, "-i", str(pal), "-lavfi",
                     "[0:v][1:v]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", str(out)], check=True)
     pal.unlink()
     print(out.name, f"{out.stat().st_size / 1e6:.2f}MB")

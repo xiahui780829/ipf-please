@@ -114,6 +114,16 @@ PW_CORE=<path to playwright-core> node tools/playtest.js <screenshot dir>
 
 `LANG_PICK=en` plays in English; `DAYS=2` plays only the first two days; `SEED=777` draws a different set of random travelers; `MISTAKES=d1-1-JOHN,jorji-deny` gets a few travelers wrong on purpose, to see citations and the other branch.
 
+## README GIFs
+
+```bash
+LANG_PICK=zh PW_CORE=<path to playwright-core> node tools/record_gif.js /tmp/gif-zh
+LANG_PICK=en PW_CORE=<path to playwright-core> node tools/record_gif.js /tmp/gif-en
+.venv/bin/python tools/make_media.py /tmp/gif-zh /tmp/gif-en      # → media/
+```
+
+Building the GIFs needs a **full** ffmpeg (`palettegen` / `paletteuse` palette quantization). `make_media.py` looks for the `FFMPEG` env var → `ffmpeg` on PATH → the copy bundled with `imageio-ffmpeg`. The ffmpeg that ships with playwright is a stripped build (webm/mjpeg only) and **has no palettegen**, so it won't work — `pip install imageio-ffmpeg` gets you a full one.
+
 ## Credits and license
 
 - A tribute to Lucas Pope's *Papers, Please*. This is a fan-made satire and every character is fictional. It mocks blocking by region and by shareholding, and the absurd disguises around it, not any ethnicity or group.

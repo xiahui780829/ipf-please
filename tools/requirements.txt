@@ -1,3 +1,4 @@
 pillow>=10
 numpy>=1.26
 scipy>=1.11
+imageio-ffmpeg>=0.4.9    # 合成动图要完整版 ffmpeg（playwright 自带的是精简版，没有 palettegen）
