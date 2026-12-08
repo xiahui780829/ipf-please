@@ -2,6 +2,8 @@
 // 场景切换、输入分发、主循环。
 
 function go(name) {
+  // 换场景时浮层要收掉（不然暂停菜单会盖在标题页上）
+  if (overlay !== OVERLAY.none) { overlay = OVERLAY.none; saveMsg = null; thawClock(); }
   scene = name; sceneT0 = now;
   lastKey = -1;
   SFX.ambient(name === 'booth');
@@ -27,6 +29,7 @@ function onDown(ev) {
   Object.assign(ptr, { x, y, down: true, mouse: ev.pointerType === 'mouse' });
   if (canvasEl.setPointerCapture) canvasEl.setPointerCapture(ev.pointerId);
   ev.preventDefault();
+  if (overlay !== OVERLAY.none) { overlayClick(x, y); return; }   // 浮层优先
   if (scene === 'booth') boothInput(x, y);
   else if ((portalDown = portalAt(x, y))) return;   // 传送门：松手再打开
   else sceneClick(x, y);
@@ -156,7 +159,8 @@ function sceneClick(x, y) {
 // ———————————————————— 主循环 ————————————————————
 
 function update() {
-  if (scene === 'booth') {
+  // 浮层开着的时候柜台停摆（时钟和事件都停），不然暂停着时钟还在走
+  if (scene === 'booth' && !overlayPaused()) {
     runTimers();
     if (B.cut) updateChat();
   }
@@ -201,6 +205,8 @@ function render() {
     drawBlackout();
     if (B.closeup) drawCloseup(g);
   }
+  // 浮层（暂停 / 存档）：画在最上面，盖住整个画面
+  if (overlay !== OVERLAY.none) { setCtx(g); drawOverlay(); }
   const hide = scene === 'booth' && (B.limit || B.blackout || B.closeup);
   if (ptr.mouse && !hide) {
     setCtx(g);
@@ -211,7 +217,8 @@ function render() {
 const inChat = () => B.cut && now >= B.cut.t0;
 
 function loop(ts) {
-  now = ts / 1000;
+  wallNow = ts / 1000;
+  now = gameNow(wallNow);
   update();
   render();
   requestAnimationFrame(loop);
@@ -246,7 +253,14 @@ function boot() {
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') toggleMute(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') { toggleMute(); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (overlay !== OVERLAY.none) closeOverlay();
+      else togglePause();
+    }
+  });
   newGame();
   loadImages().then(() => {
     sceneT0 = performance.now() / 1000;

@@ -86,7 +86,10 @@ function typedSounds(lines) {
 
 // ———————————————————— 标题：原作片名上盖一个“O” ————————————————————
 
+// 标题页的按钮：从头开始 / 继续（自动存档）/ 读档（手动存档槽）
+// 两个时排一行（原来那样），三个时排成两行：读档单独一行在下面。
 const CONTINUE_TITLE = [190, 292, 312, 318], NEWGAME_TITLE = [328, 292, 450, 318];
+const SLOT_TITLE = [256, 314, 384, 338];
 
 function drawTitle(t) {
   drawBg();
@@ -99,25 +102,36 @@ function drawTitle(t) {
   if (t >= T_TAG) txt(W / 2, 268, TAGLINE, 8, K.GREY, 'ma');
   if (t < T_READY) return;
   const save = loadSave();
-  if (save) {
-    for (const [box, label] of [[CONTINUE_TITLE, T('继续 · DAY {0}', save.day)], [NEWGAME_TITLE, '从头开始']]) {
+  const slots = loadSlots();
+  const hasSlot = slots.some((s) => s && s.snap);
+  if (save || hasSlot) {
+    const btns = [];
+    if (save) btns.push([CONTINUE_TITLE, T('继续 · DAY {0}', save.day)]);
+    btns.push([NEWGAME_TITLE, T('从头开始')]);
+    for (const [box, label] of btns) {
       const hover = ptr.mouse && inBox(ptr.x, ptr.y, box);
       rect(...box, hover ? TITLE_BAND_L : TITLE_BAND); outline(...box, TITLE_EDGE);
       txt(center(box)[0], box[1] + 7, label, 12, K.WHITE, 'ma');
     }
+    // 手动存档槽：单独一行（在「继续 / 从头开始」下面）
+    const hover = ptr.mouse && inBox(ptr.x, ptr.y, SLOT_TITLE);
+    rect(...SLOT_TITLE, hover ? TITLE_BAND_L : TITLE_BAND); outline(...SLOT_TITLE, TITLE_EDGE);
+    txt(center(SLOT_TITLE)[0], SLOT_TITLE[1] + 7, T('读档'), 12, K.WHITE, 'ma');
   } else if (Math.floor(t * 2) % 2 === 0) txt(W / 2, 300, '点击开始上班', 12, K.WHITE, 'ma');
   // 玩法提示：这两条是本作最容易被忽略的规矩，写在标题页上
   if (t > T_READY + 0.2) {
-    txt(W / 2, 338, T('拒签须凭据：所有不符项都要指出来'), 8, K.GREY_D, 'ma');
-    txt(W / 2, 352, T('判错三次，即刻解雇'), 8, K.GREY_D, 'ma');
+    txt(W / 2, 348, T('拒签须凭据：所有不符项都要指出来 · 判错三次即解雇'), 8, K.GREY_D, 'ma');
   }
 }
 
 function titleClick(x, y) {
   if (st() < T_READY) { sceneT0 = now - T_READY; return; }
   const save = loadSave();
-  if (!save) { newGame(); go('daycard'); return; }
-  if (inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); go('daycard'); return; }
+  const slots = loadSlots();
+  const hasSlot = slots.some((s) => s && s.snap);
+  if (!save && !hasSlot) { newGame(); go('daycard'); return; }
+  if (save && inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); go('daycard'); return; }
+  if (hasSlot && inBox(x, y, SLOT_TITLE)) { openSlotPicker(); return; }
   if (inBox(x, y, NEWGAME_TITLE)) { clearSave(); newGame(); go('daycard'); }
 }
 
@@ -182,6 +196,7 @@ function drawNews(t) {
 
 let SUM = null;
 const CONTINUE_BTN = [430, 318, 620, 344];
+const SAVE_BTN = [240, 318, 414, 344];
 const RESTART_BTN = [250, 316, 390, 340];
 const MEMBERS = ['haiku', 'sonnet', 'opus'];
 const OPUS_SPEND = { 2: '岳母：1M 上下文（用分成买的）', 3: '双十一：岳母清空购物车', 4: '岳母买 ANT（跟 John 学的）' };
@@ -310,6 +325,10 @@ function drawSummary(t) {
   const label = SUM.final ? '下班 ▶' : after < 0 ? '欠费……继续 ▶' : '睡觉，明天继续 ▶';
   rect(...CONTINUE_BTN, K.RED_D); outline(...CONTINUE_BTN, K.RED_L);
   txt(center(CONTINUE_BTN)[0], CONTINUE_BTN[1] + 7, label, 12, K.WHITE, 'ma');
+  // 存档按钮：下班时把进度存下来，下次从标题页接着玩
+  const shover = ptr.mouse && inBox(ptr.x, ptr.y, SAVE_BTN);
+  rect(...SAVE_BTN, shover ? TITLE_BAND_L : TITLE_BAND); outline(...SAVE_BTN, TITLE_EDGE);
+  txt(center(SAVE_BTN)[0], SAVE_BTN[1] + 7, T('存档'), 12, K.WHITE, 'ma');
 }
 
 function summaryClick(x, y) {
@@ -323,6 +342,8 @@ function summaryClick(x, y) {
       return;
     }
   }
+  // 存档：打开存档菜单，把「下一天」的进度存下来
+  if (inBox(x, y, SAVE_BTN)) { openSaveMenu('day'); return; }
   if (!inBox(x, y, CONTINUE_BTN)) return;
   SFX.play('click');
   const bal = sumBalance();
