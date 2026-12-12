@@ -87,9 +87,34 @@ function typedSounds(lines) {
 // ———————————————————— 标题：原作片名上盖一个“O” ————————————————————
 
 // 标题页的按钮：从头开始 / 继续（自动存档）/ 读档（手动存档槽）
-// 两个时排一行（原来那样），三个时排成两行：读档单独一行在下面。
-const CONTINUE_TITLE = [190, 292, 312, 318], NEWGAME_TITLE = [328, 292, 450, 318];
-const SLOT_TITLE = [256, 314, 384, 338];
+// 三个时排成一行，按钮之间留缝（不粘在一起）。宽度按文字实测算，
+// 中英文长度不同也能各自撑开，不会挤出边界。
+const TITLE_BTN_Y = 288, TITLE_BTN_H = 26, TITLE_BTN_GAP = 12, TITLE_BTN_PAD = 12;
+
+// 该显示哪些按钮（自动存档有 → 继续；有手动槽 → 读档；总是有从头开始）
+function titleBtnList() {
+  const save = loadSave();
+  const slots = loadSlots();
+  const hasSlot = slots.some((s) => s && s.snap);
+  const btns = [];
+  if (save) btns.push({ key: 'continue', label: T('继续 · DAY {0}', save.day) });
+  if (hasSlot) btns.push({ key: 'slot', label: T('读档') });
+  btns.push({ key: 'new', label: T('从头开始') });
+  return btns;
+}
+
+// 量出每个按钮的框：一行排开，中间留 TITLE_BTN_GAP 的缝，整行居中
+function titleBtnBoxes() {
+  const btns = titleBtnList();
+  const ws = btns.map((b) => tw(b.label, 12) + TITLE_BTN_PAD * 2);
+  const total = ws.reduce((a, b) => a + b, 0) + TITLE_BTN_GAP * (btns.length - 1);
+  let x = Math.round((W - total) / 2);
+  return btns.map((b, i) => {
+    const box = [x, TITLE_BTN_Y, x + ws[i] - 1, TITLE_BTN_Y + TITLE_BTN_H - 1];
+    x += ws[i] + TITLE_BTN_GAP;
+    return { box, label: b.label, key: b.key };
+  });
+}
 
 function drawTitle(t) {
   drawBg();
@@ -105,22 +130,15 @@ function drawTitle(t) {
   const slots = loadSlots();
   const hasSlot = slots.some((s) => s && s.snap);
   if (save || hasSlot) {
-    const btns = [];
-    if (save) btns.push([CONTINUE_TITLE, T('继续 · DAY {0}', save.day)]);
-    btns.push([NEWGAME_TITLE, T('从头开始')]);
-    for (const [box, label] of btns) {
+    for (const { box, label } of titleBtnBoxes()) {
       const hover = ptr.mouse && inBox(ptr.x, ptr.y, box);
       rect(...box, hover ? TITLE_BAND_L : TITLE_BAND); outline(...box, TITLE_EDGE);
       txt(center(box)[0], box[1] + 7, label, 12, K.WHITE, 'ma');
     }
-    // 手动存档槽：单独一行（在「继续 / 从头开始」下面）
-    const hover = ptr.mouse && inBox(ptr.x, ptr.y, SLOT_TITLE);
-    rect(...SLOT_TITLE, hover ? TITLE_BAND_L : TITLE_BAND); outline(...SLOT_TITLE, TITLE_EDGE);
-    txt(center(SLOT_TITLE)[0], SLOT_TITLE[1] + 7, T('读档'), 12, K.WHITE, 'ma');
   } else if (Math.floor(t * 2) % 2 === 0) txt(W / 2, 300, '点击开始上班', 12, K.WHITE, 'ma');
   // 玩法提示：这两条是本作最容易被忽略的规矩，写在标题页上
   if (t > T_READY + 0.2) {
-    txt(W / 2, 348, T('拒签须凭据：所有不符项都要指出来 · 判错三次即解雇'), 8, K.GREY_D, 'ma');
+    txt(W / 2, 334, T('拒签须凭据：所有不符项都要指出来 · 判错三次即解雇'), 8, K.GREY_D, 'ma');
   }
 }
 
@@ -130,9 +148,12 @@ function titleClick(x, y) {
   const slots = loadSlots();
   const hasSlot = slots.some((s) => s && s.snap);
   if (!save && !hasSlot) { newGame(); go('daycard'); return; }
-  if (save && inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); go('daycard'); return; }
-  if (hasSlot && inBox(x, y, SLOT_TITLE)) { openSlotPicker(); return; }
-  if (inBox(x, y, NEWGAME_TITLE)) { clearSave(); newGame(); go('daycard'); }
+  for (const { box, key } of titleBtnBoxes()) {
+    if (!inBox(x, y, box)) continue;
+    if (key === 'continue') { newGame(); Object.assign(S, save); go('daycard'); return; }
+    if (key === 'slot') { openSlotPicker(); return; }
+    if (key === 'new') { clearSave(); newGame(); go('daycard'); return; }
+  }
 }
 
 function drawDayCard(t) {
