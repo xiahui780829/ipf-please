@@ -34,6 +34,66 @@ const DATES = { 1: '2026.11.09', 2: '2026.11.10', 3: '2026.11.11', 4: '2026.11.1
 const WEEKDAYS = { 1: '星期一', 2: '星期二', 3: '星期三', 4: '星期四', 5: '星期五' };
 const DAY_SUB = { 1: '距新规生效 3 天', 2: '距新规生效 2 天', 3: '距新规生效 1 天', 4: '新版宪法生效', 5: '新宪法生效第 2 天' };
 
+// ———————————————— 无尽模式 ————————————————
+// 一个纯粹的长跑模式：没有剧本角色，没有剧情报纸，没有结局。
+// 从第 1 天起队伍就全部程序化生成，但规则仍按天逐步解锁
+// （第 2 天开始先付款、第 3 天有 GPS、第 4 天有企查和封号清单），
+// 难度随天数爬升。撑到哪天就是多少分，直到破产或家人全灭。
+
+// 「规则解锁到第几天」。普通模式按进度走；无尽模式一开始就全开，
+// 所以第 1 天就有 GPS、企查、封号清单——不然会出现「有 GPS 骗术却没 GPS 按钮」。
+const ruleDay = () => (S.endless ? 5 : S.day);
+
+const ENDLESS_WEEK = ['星期六', '星期日', '星期一', '星期二', '星期三', '星期四', '星期五'];
+
+// 第 n 天的日期 / 星期。两模式共用同一本日历，无尽模式只是往后顺延。
+function dayDate(day) {
+  if (DATES[day]) return DATES[day];
+  const d = new Date(2026, 10, 9 + (day - 1));   // 11.09 = 第 1 天
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+}
+function dayWeekday(day) {
+  if (WEEKDAYS[day]) return WEEKDAYS[day];
+  return ENDLESS_WEEK[(day - 6) % 7];           // 第 6 天是周六
+}
+
+// 日期卡的副标题。普通模式用剧本表，无尽模式一律自己的。
+function daySub(day) {
+  if (!S.endless && DAY_SUB[day]) return DAY_SUB[day];
+  return T('无尽模式 · 第 {0} 天', day);
+}
+
+// 无尽模式的报纸：从几组备选里循环播报，配上已有的图标素材
+const ENDLESS_NEWS = [
+  { h1: '安索兹卡永不退市！', sub: '交易所：暂停退市流程。理由：柜台还在加班', h2: '对齐部：只要还有人在排队，股票就还有价值', icon: 'trillion' },
+  { h1: '无限续杯式上市！', sub: '招股书更新：5%–7% 的收入，来源不设上限', h2: '分析师：这不是股票，这是订阅制', icon: 'chart' },
+  { h1: '封号清单改版！', sub: '新增「换脸不换号」比对项，旧照片自动更新', h2: '对齐部：脸会换，号换不了更快', icon: 'book' },
+  { h1: '对齐部开通周末窗口！', sub: '双休日照常受理。加班费另行计算', h2: '受访旅客：那我周末也不能休息了', icon: 'unionpay' },
+  { h1: '客服排队时长创新高！', sub: '平均等待 3.2 小时。工位已全部坐满', h2: '对齐部：这是产能，不是问题', icon: 'cart' },
+];
+function dayNews(day) {
+  if (!S.endless && NEWS[day]) return NEWS[day];
+  return ENDLESS_NEWS[(day - 1) % ENDLESS_NEWS.length];
+}
+
+// 每天开门时左上角弹的「今日新规」。无尽模式给一句程序化的。
+const ENDLESS_NOTICES = [
+  ['今日：无休。封号清单又长了几页'],
+  ['今日：多处分不符的旅客明显变多了'],
+  ['今日：证件有效期是重点'],
+  ['今日：拒绝之前，先把证据举全'],
+  ['今日：换号回来的人已成主流'],
+];
+function dayNotice(day) {
+  if (!S.endless && DAY_NOTICE[day]) return DAY_NOTICE[day];
+  return [ENDLESS_NOTICES[(day - 1) % ENDLESS_NOTICES.length]];
+}
+
+// 无尽模式的宪法：停在已有条款上（§13 之后没有新章），但页名标出这是第几天
+function endlessPageName(page, day) {
+  return page === 5 ? '补充条款' : PAGE_NAMES[page];
+}
+
 const NEWS = {
   1: { h1: '对齐部开设中文窗口！', sub: '银联通道同步开通。旅客奔走相告：Claude 要开放了！', h2: '对齐部发言人：中文窗口主要服务新加坡同胞', icon: 'unionpay' },
   2: { h1: '安索兹卡今日上市！', sub: '股票代码 ANT。招股书：5%–7% 的收入，来自后来被封号的旅客', h2: '对齐部：先确认收入、再确认违规，是行业惯例', icon: 'chart',
@@ -346,7 +406,7 @@ function randomValid(opts = {}) {
     locate: { loc },
   };
   if (day >= 1 && Math.random() < 0.7) s.docs.push({ key: 'ac', doc: account(realPay(), `${pick(STREETS)}, ${st}`, realPhone(cc, code)) });
-  if (day >= 4) {
+  if (ruleDay() >= 4) {
     const company = pick(['Brightpath Inc.', 'Maple Robotics', 'Bluebird Labs', 'Northwind AI', 'Lakeside Data']);
     s.docs.push({ key: 'bd', doc: badge([['公司', company], ['职位', pick(['工程师', '设计师', '产品经理', '销售'])]]) });
     s.lookup = Math.random() < 0.5 ? corpHQ(company, `${co.name} · ${city}`) :
@@ -825,6 +885,8 @@ function day5() {
 // 当天的队伍
 function buildQueue(day) {
   POOL_LEFT = [];
+  // 无尽模式：没有剧本，全程程序化生成
+  if (S.endless) return buildEndlessQueue(day);
   const q = [null, day1, day2, day3, day4, day5][day]();
   // 队伍里多几个「身上叠了不止一处不符」的旅客
   // 插在固定角色之后、收尾角色之前，不破坏原有的剧情节奏。
@@ -838,6 +900,40 @@ function buildQueue(day) {
   const at = Math.max(0, q.length - 3);
   q.splice(at, 0, ...extras);
   return q;
+}
+
+// ———————————————— 无尽模式：程序化队伍 ————————————————
+// 规则从第 1 天就全部解锁（GPS、企查、封号清单都有），
+// 难度靠两件事爬升：队伍变长、身上叠多处不符的人变多。
+
+// 无尽模式能出现的骗术。全部一开始就可用。
+const ENDLESS_KINDS = ['tz', 'lang', 'expiry', 'mrz', 'phone', 'virtual', 'bill',
+  'body', 'cat', 'keys', 'hq', 'share', 'return'];
+
+// 无尽模式的一天：人数随天数增长，多处分不符的比例也涨
+function buildEndlessQueue(day) {
+  POOL_LEFT = [];
+  const size = Math.min(9, 4 + Math.floor(day / 2));
+  const q = [];
+  for (let i = 0; i < size; i++) {
+    // 多处不符的占比随天数上升，上限约一半
+    const multiRate = Math.min(0.5, 0.1 + (day - 1) * 0.06);
+    if (Math.random() < multiRate) {
+      q.push(randomFake('multi'));
+    } else {
+      // 其余按权重抽：单点骗术为主，偶尔来个「话里有马脚」
+      const r = Math.random();
+      let kind;
+      if (r < 0.12) kind = 'tell';
+      else if (r < 0.2) kind = 'grumble';
+      else kind = pick(ENDLESS_KINDS);
+      q.push(randomFake(kind));
+    }
+  }
+  // 队伍里总得有几个完全干净的，不然全是坑没法玩
+  const clean = Math.max(1, Math.floor(size / 3));
+  for (let i = 0; i < clean; i++) q.push(randomValid());
+  return shuffle(q);
 }
 
 // 身份：同一个人换了衣服 / 面具，清单上照样认

@@ -58,7 +58,13 @@ const INIT = `(() => {
   await tick(4); await shot('intro');
   await click(320, 200); await tick(1.6); await shot('title-o');
   await tick(1.6); await shot('title');
-  await click(320, 300);
+  if (process.env.ENDLESS) {
+    // 点标题页的「无尽模式」按钮
+    const eb = await ev(() => titleBtnBoxes().find((b) => b.key === 'endless'));
+    await click(Math.floor((eb.box[0] + eb.box[2]) / 2), Math.floor((eb.box[1] + eb.box[3]) / 2));
+  } else {
+    await click(320, 300);
+  }
 
   const center = (b) => [Math.floor((b[0] + b[2]) / 2), Math.floor((b[1] + b[3]) / 2)];
   const BTN = await ev(() => ({ INSPECT_BTN, XRAY_BTN, LOCATE_BTN, LOOKUP_BTN, BAN_BTN, DETAIN_BTN, QUIZ_BTN, SPEAKER, BOOK_BOX, RUSH_APPROVE, RUSH_DENY, BAN_NEXT }));
@@ -178,7 +184,7 @@ const INIT = `(() => {
     await idle();
     await placeDocs();
     await tick(0.4);
-    const day = await ev(() => S.day);
+    const day = await ev(() => ruleDay());
     if (i === 0 || info.then === 'apple' || info.person === 'CARPOOL') await shot(`${name}-desk`);
     if (i === 0) { await click(...center(BTN.BOOK_BOX)); await tick(0.3); await shot(`${name}-rules`); await click(...center(BTN.BOOK_BOX)); }
     if (info.person === 'MIKE') { await tick(2.5); await shot(`${name}-gpshint`); log(`   提示栏：${await ev(() => hintText())}`); }

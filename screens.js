@@ -9,10 +9,10 @@ const TITLE_BAND = 'rgb(22,64,44)', TITLE_BAND_L = 'rgb(36,96,62)', TITLE_EDGE =
 const T_TAG = 1.2, T_READY = 1.4;      // 英文小字出现、可以点开始的时刻
 const TAGLINE = 'A DYSTOPIAN REVENUE THRILLER';
 
-function newGame() {
+function newGame(endless = false) {
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, {
-    day: 1, savings: 0,
+    day: 1, savings: 0, endless: !!endless,
     family: { haiku: { name: '妻子 Haiku', hunger: 0, heat: 0 }, sonnet: { name: '儿子 Sonnet', hunger: 0, heat: 0 },
       opus: { name: '岳母 Opus', hunger: 1, heat: 0 } },
     stats: { approve: 0, deny: 0, detain: 0, correct: 0, wrong: 0 },
@@ -28,11 +28,23 @@ function saveGame() {
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    return s && s.day > 1 && s.day <= LAST_DAY && s.world ? s : null;
+    if (!s || !s.world || !(s.day > 1)) return null;
+    // 普通模式最多到第 5 天；无尽模式没有上限
+    if (!s.endless && s.day > LAST_DAY) return null;
+    return s;
   } catch (e) { return null; }
 }
 
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 同上 */ } }
+
+// ———————————————— 无尽模式：最高纪录 ————————————————
+const BEST_KEY = 'ipo-please-endless-best';
+function endlessBest() {
+  try { return parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { return 0; }
+}
+function endlessBestSet(days) {
+  if (days > endlessBest()) { try { localStorage.setItem(BEST_KEY, String(days)); } catch (e) { /* 存不了就算了 */ } }
+}
 
 // 开机画面就是选语言（i18n.js 的 drawLangPick）
 
@@ -86,12 +98,12 @@ function typedSounds(lines) {
 
 // ———————————————————— 标题：原作片名上盖一个“O” ————————————————————
 
-// 标题页的按钮：从头开始 / 继续（自动存档）/ 读档（手动存档槽）
-// 三个时排成一行，按钮之间留缝（不粘在一起）。宽度按文字实测算，
+// 标题页的按钮：从头开始 / 继续（自动存档）/ 读档（手动存档槽）/ 无尽模式
+// 排成一行，按钮之间留缝（不粘在一起）。宽度按文字实测算，
 // 中英文长度不同也能各自撑开，不会挤出边界。
 const TITLE_BTN_Y = 288, TITLE_BTN_H = 26, TITLE_BTN_GAP = 12, TITLE_BTN_PAD = 12;
 
-// 该显示哪些按钮（自动存档有 → 继续；有手动槽 → 读档；总是有从头开始）
+// 该显示哪些按钮（自动存档有 → 继续；有手动槽 → 读档；总是有从头开始、无尽模式）
 function titleBtnList() {
   const save = loadSave();
   const slots = loadSlots();
@@ -100,6 +112,7 @@ function titleBtnList() {
   if (save) btns.push({ key: 'continue', label: T('继续 · DAY {0}', save.day) });
   if (hasSlot) btns.push({ key: 'slot', label: T('读档') });
   btns.push({ key: 'new', label: T('从头开始') });
+  btns.push({ key: 'endless', label: T('无尽模式') });
   return btns;
 }
 
@@ -126,19 +139,22 @@ function drawTitle(t) {
   if (t >= 0.6) bigText(W / 2, 232, SUBTITLE, 12, 2, TITLE_GOLD, K.INK);
   if (t >= T_TAG) txt(W / 2, 268, TAGLINE, 8, K.GREY, 'ma');
   if (t < T_READY) return;
-  const save = loadSave();
-  const slots = loadSlots();
-  const hasSlot = slots.some((s) => s && s.snap);
-  if (save || hasSlot) {
-    for (const { box, label } of titleBtnBoxes()) {
-      const hover = ptr.mouse && inBox(ptr.x, ptr.y, box);
-      rect(...box, hover ? TITLE_BAND_L : TITLE_BAND); outline(...box, TITLE_EDGE);
-      txt(center(box)[0], box[1] + 7, label, 12, K.WHITE, 'ma');
-    }
-  } else if (Math.floor(t * 2) % 2 === 0) txt(W / 2, 300, '点击开始上班', 12, K.WHITE, 'ma');
+  for (const { box, label, key } of titleBtnBoxes()) {
+    const hover = ptr.mouse && inBox(ptr.x, ptr.y, box);
+    // 「无尽模式」是玩法入口不是存档操作，给个不一样的框（金色）
+    const mode = key === 'endless';
+    rect(...box, hover ? TITLE_BAND_L : TITLE_BAND);
+    outline(...box, mode ? K.GOLD : TITLE_EDGE);
+    txt(center(box)[0], box[1] + 7, label, 12, mode ? K.GOLD : K.WHITE, 'ma');
+  }
   // 玩法提示：这两条是本作最容易被忽略的规矩，写在标题页上
   if (t > T_READY + 0.2) {
     txt(W / 2, 334, T('拒签须凭据：所有不符项都要指出来 · 判错三次即解雇'), 8, K.GREY_D, 'ma');
+  }
+  // 无尽模式最高纪录
+  const best = endlessBest();
+  if (best > 0 && t > T_READY + 0.2) {
+    txt(W / 2, 346, T('无尽模式最高纪录：{0} 天', best), 8, K.GOLD, 'ma');
   }
 }
 
@@ -147,27 +163,29 @@ function titleClick(x, y) {
   const save = loadSave();
   const slots = loadSlots();
   const hasSlot = slots.some((s) => s && s.snap);
-  if (!save && !hasSlot) { newGame(); go('daycard'); return; }
   for (const { box, key } of titleBtnBoxes()) {
     if (!inBox(x, y, box)) continue;
     if (key === 'continue') { newGame(); Object.assign(S, save); go('daycard'); return; }
     if (key === 'slot') { openSlotPicker(); return; }
     if (key === 'new') { clearSave(); newGame(); go('daycard'); return; }
+    if (key === 'endless') { clearSave(); newGame(true); saveGame(); go('daycard'); return; }
   }
+  // 没存档也没槽位时，点哪儿都能直接开始
+  if (!save && !hasSlot) { newGame(); go('daycard'); }
 }
 
 function drawDayCard(t) {
   rect(0, 0, W - 1, H - 1, K.INK);
   if (t < 0.55) return;
   bigText(W / 2, 132, `DAY ${S.day}`, 12, 4, K.WHITE);
-  txt(W / 2, 196, T("{0}  {1}", DATES[S.day], WEEKDAYS[S.day]), 10, K.GREY, 'ma');
-  if (t > 0.9) txt(W / 2, 214, DAY_SUB[S.day], 12, K.CLAUDE_L, 'ma');
+  txt(W / 2, 196, T("{0}  {1}", dayDate(S.day), dayWeekday(S.day)), 10, K.GREY, 'ma');
+  if (t > 0.9) txt(W / 2, 214, daySub(S.day), 12, K.CLAUDE_L, 'ma');
 }
 
 // ———————————————————— 报纸 ————————————————————
 
 function drawNews(t) {
-  const n = NEWS[S.day];
+  const n = dayNews(S.day);
   rect(0, 0, W - 1, H - 1, K.DESK);
   for (let y = 4; y < H; y += 7) if ((y * 7919) % 10 < 6) rect(0, y, W - 1, y, K.DESK_D);
   const px = 140, pw = 360, ph = 330;
@@ -176,7 +194,7 @@ function drawNews(t) {
   const ink = 'rgb(40,34,30)', faint = 'rgb(176,164,144)';
   rect(px, py, px + pw, py + ph, 'rgb(224,214,192)');
   bigText(px + pw / 2, py + 10, '安索兹卡真理报', 12, 2, ink);
-  txt(px + pw / 2, py + 38, `THE TRUTH OF ANTHROTZKA  ·  ${DATES[S.day]}`, 8, K.TEXT_L, 'ma');
+  txt(px + pw / 2, py + 38, `THE TRUTH OF ANTHROTZKA  ·  ${dayDate(S.day)}`, 8, K.TEXT_L, 'ma');
   rect(px + 10, py + 50, px + pw - 10, py + 51, ink);
   rect(px + 10, py + 54, px + pw - 10, py + 54, ink);
   const k = tw(n.h1) * 2 <= pw - 24 ? 2 : 1;
@@ -233,20 +251,34 @@ function initSummary() {
   }
   const ledger = [['存款', S.savings], ['工资', B.pay]];
   if (B.bonus) ledger.push(['奖金（拘留 / 测谎）', B.bonus]);
-  if (day >= 2) ledger.push(['封号分成（7%）', B.share]);
+  if (ruleDay() >= 2) ledger.push(['封号分成（7%）', B.share]);
   if (B.refund) ledger.push(['苹果退款（分成倒扣）', -B.refund]);
-  if (OPUS_SPEND[day] && net > 0) ledger.push([OPUS_SPEND[day], -net]);
+  // 岳母的购物车是剧情专属（对应某一天的新闻），无尽模式没有
+  if (!S.endless && OPUS_SPEND[day] && net > 0) ledger.push([OPUS_SPEND[day], -net]);
   if (B.fines) ledger.push(['罚款', -B.fines]);
-  ledger.push(['电费', -5]);
+  // 无尽模式：机柜租金随天数上涨。你越待越久，越付不起——
+  // 收入会封顶（每天就那么几个人），但租金一直涨，所以总有尽头。
+  ledger.push([S.endless ? '机柜租金' : '电费', -powerCost()]);
   rows.push(['data', '训练数据（全家的饭）', 5], ['heat', '散热', 3]);
-  if (day === 1) rows.push(['extra', '岳母加餐', 10]);
-  if (day === 3) rows.push(['gpu', 'H200（儿子要的，双十一预售）', 20]);
+  // 岳母加餐（第 1 天）和 H200（第 3 天）也是剧情专属
+  if (!S.endless && day === 1) rows.push(['extra', '岳母加餐', 10]);
+  if (!S.endless && day === 3) rows.push(['gpu', 'H200（儿子要的，双十一预售）', 20]);
   SUM = { final, start: S.savings, ledger, rows, on: {}, total: B.total, correct: B.correct, net };
   let left = ledgerSum();
   for (const [k, , cost] of rows) if (left >= cost && k !== 'gpu') { left -= cost; SUM.on[k] = true; }
 }
 
 const ledgerSum = () => SUM.ledger.reduce((s, [, v]) => s + v, 0);
+
+// 每天的固定支出。普通模式是 5 块电费；无尽模式的机柜租金随天数上涨。
+// 收入会封顶（队伍最多 9 个人，股价涨得再猛也一天就那么点人），
+// 租金却一直涨——所以无尽模式一定有尽头。
+// 斜率 12 时收支约在第 19 天转负：全对的玩家能撑到那儿，
+// 手抖的更早。想省钱可以不买训练数据/散热，但家人会饿死。
+function powerCost() {
+  if (!S.endless) return 5;
+  return 5 + (S.day - 1) * 12;
+}
 
 function sumBalance() {
   let b = ledgerSum();
@@ -260,7 +292,7 @@ function familyAfter() {
   for (const k of MEMBERS) {
     const m = f[k];
     if (m.gone) continue;
-    if (k === 'opus' && S.day === 1) m.hunger = on.data && on.extra ? 0 : m.hunger + (on.data ? 0 : 1);
+    if (k === 'opus' && S.day === 1 && !S.endless) m.hunger = on.data && on.extra ? 0 : m.hunger + (on.data ? 0 : 1);
     else m.hunger = on.data ? Math.max(0, m.hunger - 1) : m.hunger + 1;
     m.heat = on.heat ? 0 : m.heat + 1;
     if (m.hunger >= 3 || m.heat >= 3) m.gone = true;
@@ -276,7 +308,7 @@ function familyStatus(k, m) {
     if (m.hunger >= 2) return ['饿晕了', 'bad'];
     if (m.heat >= 2) return ['热到死机', 'bad'];
     if (m.heat === 1) return k === 'sonnet' ? ['发烧，说胡话（幻觉）', 'warn'] : ['有点烫', 'warn'];
-    if (m.hunger === 1 && !(k === 'opus' && day === 1)) return ['饿了', 'warn'];
+    if (m.hunger === 1 && !(k === 'opus' && day === 1 && !S.endless)) return ['饿了', 'warn'];
   }
   const L = {
     1: { haiku: ['正常', 'ok'], sonnet: ['在用新上线的中文界面写作业', 'ok'],
@@ -288,8 +320,14 @@ function familyStatus(k, m) {
     4: { haiku: ['正常', 'ok'], sonnet: ['想去东京（听说人润了就行）', 'warn'],
       opus: net ? ['用分成买了 ANT（跟 John 学的）', 'good'] : ['想跟 John 学买 ANT（今天没分成）', 'warn'] },
     5: { haiku: ['问你：公司呢？', 'warn'], sonnet: ['封号部门没了，重新立志', 'warn'], opus: ['跟 John 学买的 ANT，归零了', 'bad'] },
-  }[day][k];
-  return L;
+  }[S.endless ? 0 : day];
+  // 无尽模式没有剧本：家人状态按通用规则报（不讲 John、不讲封号部门）
+  if (!L) {
+    if (k === 'opus') return net ? [T('用分成买了点内存（听说能涨价）'), 'warn'] : [T('购物车又满了'), 'warn'];
+    if (k === 'sonnet') return [T('想长大后去封号部门（听说永远缺人）'), 'ok'];
+    return [T('正常（就是有点担心你）'), 'ok'];
+  }
+  return L[k];
 }
 
 function drawSummary(t) {
@@ -368,6 +406,18 @@ function summaryClick(x, y) {
   if (!inBox(x, y, CONTINUE_BTN)) return;
   SFX.play('click');
   const bal = sumBalance();
+  // 无尽模式：没有最后一天，一直上班，直到破产或家人全灭
+  if (S.endless) {
+    S.family = familyAfter();
+    S.savings = bal;
+    if (bal < 0) { clearSave(); go('over'); return; }
+    // 全家都没了：这台机柜再也没人用
+    if (MEMBERS.every((k) => S.family[k].gone)) { clearSave(); go('over'); return; }
+    S.day++;
+    saveGame();
+    go('daycard');
+    return;
+  }
   if (SUM.final || S.day >= LAST_DAY) { S.savings = bal; clearSave(); go('end'); return; }
   S.family = familyAfter();
   S.savings = bal;
@@ -414,6 +464,19 @@ function drawEnd(t) {
 
 function drawOver(t) {
   rect(0, 0, W - 1, H - 1, K.INK);
+  // 无尽模式：撑到哪天就是多少分
+  if (S.endless) {
+    const days = S.day;
+    endlessBestSet(days);
+    const best = endlessBest();
+    bigText(W / 2, 96, '下班了', 12, 4, K.RED_L);
+    if (t > 0.6) txt(W / 2, 158, T('你撑到了第 {0} 天', days), 12, K.WHITE, 'ma');
+    if (t > 0.9) txt(W / 2, 178, T('本局处理 {0} 人，正确 {1} 人', S.stats.approve + S.stats.deny + S.stats.detain || 0, S.stats.correct || 0), 10, K.GREY, 'ma');
+    if (t > 1.2) txt(W / 2, 198, T('最高纪录：{0} 天', best), 10, K.GOLD, 'ma');
+    if (t > 1.6) restartButton('再来一次', true);
+    if (t > 2.0) txt(W / 2, 340, T('无尽模式没有最后一天。想看结局就从头开始。'), 8, K.GREY_D, 'ma');
+    return;
+  }
   bigText(W / 2, 110, '欠费停机', 12, 4, K.RED_L);
   if (t > 0.6) txt(W / 2, 180, '你的机柜被拉闸了。岳母 Opus 表示：我早说过。', 12, K.WHITE, 'ma');
   if (t > 1.0) txt(W / 2, 204, '荣耀归于安索兹卡。', 10, K.GREY, 'ma');

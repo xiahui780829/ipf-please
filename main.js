@@ -67,7 +67,7 @@ function boothDown(x, y) {
   if (B.insp.on) {
     if (inBox(x, y, INSPECT_BTN)) return setInspect(false);
     if (inBox(x, y, XRAY_BTN)) return setXray(!B.xray.on);
-    if (S.day >= 4 && inBox(x, y, BAN_BTN)) return toggleBan();
+    if (ruleDay() >= 4 && inBox(x, y, BAN_BTN)) return toggleBan();
     return inspectClick(x, y);
   }
   const tx = trayX(), u = trayU();
@@ -78,9 +78,9 @@ function boothDown(x, y) {
   }
   if (inBox(x, y, INSPECT_BTN)) return setInspect(true);
   if (inBox(x, y, XRAY_BTN)) return setXray(!B.xray.on);
-  if (S.day >= 3 && inBox(x, y, LOCATE_BTN)) return locate();
-  if (S.day >= 4 && inBox(x, y, LOOKUP_BTN)) return lookup();
-  if (S.day >= 4 && inBox(x, y, BAN_BTN)) return toggleBan();
+  if (ruleDay() >= 3 && inBox(x, y, LOCATE_BTN)) return locate();
+  if (ruleDay() >= 4 && inBox(x, y, LOOKUP_BTN)) return lookup();
+  if (ruleDay() >= 4 && inBox(x, y, BAN_BTN)) return toggleBan();
   if (inBox(x, y, SPEAKER)) return callNext();
   if (inBox(x, y, DETAIN_BTN)) return detain();
   if (inBox(x, y, QUIZ_BTN)) return quiz();
@@ -153,7 +153,11 @@ function sceneClick(x, y) {
   if (scene === 'title') { titleClick(x, y); return; }
   if (scene === 'news' && st() > 0.6) { go('booth'); return; }
   if (scene === 'summary') { summaryClick(x, y); return; }
-  if ((scene === 'end' || scene === 'over' || scene === 'fired') && st() > 1.5 && inBox(x, y, RESTART_BTN)) { clearSave(); newGame(); go('daycard'); }
+  if ((scene === 'end' || scene === 'over' || scene === 'fired') && st() > 1.5 && inBox(x, y, RESTART_BTN)) {
+    // 无尽模式结束后，重开还是无尽模式
+    const endless = S.endless;
+    clearSave(); newGame(endless); go('daycard');
+  }
 }
 
 // ———————————————————— 主循环 ————————————————————

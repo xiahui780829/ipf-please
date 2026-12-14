@@ -67,6 +67,18 @@ Plus more traps: **a bill that doesn't match the IP address** (the traveler is i
 
 Being fired lets you start the day over.
 
+## Endless mode
+
+Besides "Start over", the title screen has a gold **ENDLESS** button. It is a different game: no scripted characters, no story newspaper, no ending.
+
+- **The queue is fully procedural from day 1**, but every rule is live at once: GPS, company lookup, the ban list, and Articles 14-17
+- **Difficulty scales with the day**: the queue grows from 4 to a cap of 9, and the share of travelers with *several* problems at once climbs from 10% to 50%
+- **Rack rent climbs with the day** (day n = 5 + (n-1) x 12). Income is capped, rent is not — so there is always an end
+- **You lose** when the balance goes negative or the whole family is gone. The day you reach is your score
+- The title screen keeps your **best run**
+
+Skipping "Training data" and "Cooling" saves money, but the family starves. That is the only other way out.
+
 ## Pause and saving
 
 **Pause menu**: press `ESC` during play (or on the end-of-day screen). The booth stops completely — the clock halts and queued events wait. The menu offers:

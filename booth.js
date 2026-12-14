@@ -45,9 +45,12 @@ const st = () => now - sceneT0;
 
 function startDay() {
   const day = S.day, w = S.world;
-  if (day >= 2 && w.ant === null) { w.ant = 100; w.hist = [100]; }
+  // 股价：第 2 天上市（普通模式）。无尽模式一开始就在上市状态。
+  if ((S.endless || day >= 2) && w.ant === null) { w.ant = 100; w.hist = [100]; }
   if (day === 4) { w.fish = 0; w.phones = Math.max(w.phones, 22); }
   if (day === 5) { w.phones = Math.max(w.phones, 34); S.flags.s13 = false; }
+  // 无尽模式：退款窗口（排队的人）一开始就有人
+  if (S.endless) w.phones = Math.max(w.phones, 18);
   B = {
     queue: [], idx: 0, ent: null, docs: [], lines: [], timers: [],
     tray: { open: false, t: -9 }, presses: [], shake: -9,
@@ -59,7 +62,7 @@ function startDay() {
     ending: false, event: null, cut: null, closeup: null, lastFinish: now, tensionSrc: null,
     antOpen: w.ant, antLast: null, boardNote: null, fireworks: -9, floats: [], phoneNew: -9, fishAnim: null,
     walkers: [], kioskAt: null, bangAt: null, jinqiFly: null, winFx: null, wig: null, flies: [],
-    ban: null, blockedT: -9, limit: null, collapse: null, returned: new Set(), notice: { t0: now, lines: DAY_NOTICE[day] || [] },
+    ban: null, blockedT: -9, limit: null, collapse: null, returned: new Set(), notice: { t0: now, lines: dayNotice(day) },
   };
   B.queue = buildQueue(day);
   if (location.hash === '#john' && day === LAST_DAY) B.idx = B.queue.length - 1;   // 预览：直接叫到 John
@@ -183,7 +186,7 @@ function callNext() {
 function payThenHand(e) {
   if (B.ent !== e) return;
   const spec = e.spec;
-  if (S.day < 2 || spec.pay === false) { handDocs(e); return; }
+  if (ruleDay() < 2 || spec.pay === false) { handDocs(e); return; }
   if (!spec.pay) spec.pay = randPay();
   const p = spec.pay;
   e.paid = p;
@@ -268,7 +271,7 @@ function leave(e, dec) {
 function detain() {
   const e = B.ent;
   SFX.play('click');
-  if (S.day >= 4) { detainBlocked(); return; }
+  if (ruleDay() >= 4) { detainBlocked(); return; }
   if (!e || !['here', 'waiting'].includes(e.phase) || !e.handed || B.event) return;
   B.detainT = now;
   S.tut.detain = true;
@@ -321,7 +324,7 @@ function judge(e, dec) {
   }
   let ok;
   if (dec === 'detain') ok = !!e.abused || (!!e.exposed && !spec.ok.includes('approve'));
-  else if (e.abused) ok = S.day >= 4 && dec === 'deny';
+  else if (e.abused) ok = ruleDay() >= 4 && dec === 'deny';
   else ok = spec.ok.includes(dec);
   // —— 证据制度：拒签必须有凭据 ——
   // 本来就该拒的人，还得在检查模式里把他身上所有不符项都指出来。
@@ -455,7 +458,7 @@ function addBan(spec, person) {
   const bans = S.world.bans;
   if (bans.some((b) => b.who === who && b.name === name)) return;
   bans.push({ who, name, photo: person || spec.person });
-  if (S.day >= 4) {
+  if (ruleDay() >= 4) {
     B.flies.push({ t0: now, photo: person || spec.person });
     later(0.45, () => SFX.play('thud', 0.6));
   }
@@ -585,7 +588,7 @@ function toggleRules() {
     B.ruleInst = null;
     return;
   }
-  B.ruleInst = { doc: new Rulebook(S.day), key: 'rule', owner: 'desk', big: true, x: B.rulePos[0], y: B.rulePos[1], marks: [] };
+  B.ruleInst = { doc: new Rulebook(ruleDay()), key: 'rule', owner: 'desk', big: true, x: B.rulePos[0], y: B.rulePos[1], marks: [] };
   B.docs.push(B.ruleInst);
   S.tut.rules = true;
 }
@@ -645,7 +648,7 @@ function xrayItemBox(e, it) {
 function locate() {
   SFX.play('click');
   const e = B.ent;
-  if (S.day < 3 || !e || e.phase !== 'here' || !e.handed || B.event) return;
+  if (ruleDay() < 3 || !e || e.phase !== 'here' || !e.handed || B.event) return;
   if (e.located) { flash('已经定位过了'); return; }
   e.located = true;
   S.tut.locate = true;
@@ -668,7 +671,7 @@ function locate() {
 function lookup() {
   SFX.play('click');
   const e = B.ent;
-  if (S.day < 4 || !e || e.phase !== 'here' || !e.handed || B.event) return;
+  if (ruleDay() < 4 || !e || e.phase !== 'here' || !e.handed || B.event) return;
   const L = e.spec.lookup;
   if (!L) { flash('没有可查的公司：Ta 没递工牌'); return; }
   if (e.looked) { flash('已经查过了'); return; }
@@ -709,7 +712,7 @@ function lineBoxes() {
 function windowSpots(e) {
   if (!e || !e.handed || entrantX(e) === null || B.xray.on) return [];
   const out = (e.spec.spots || []).map((s) => ({ key: s.key, box: s.box }));
-  if (S.day >= 4) out.push({ key: 'win.face', box: FACE });
+  if (ruleDay() >= 4) out.push({ key: 'win.face', box: FACE });
   return out.map((s) => ({ key: s.key, box: [WIN[0] + s.box[0], WIN[1] + s.box[1], WIN[0] + s.box[2], WIN[1] + s.box[3]] }));
 }
 
@@ -1032,7 +1035,7 @@ function drawBoothLower() {
     if (ln.who === 'C') rect(bx0, y, bx0 + 1, y + 15, K.CLAUDE);
     rawTxt(35, y + (size === 12 ? 2 : 3), ln.text, size, ln.who === 'C' ? K.CLAUDE_L : ln.who === 'S' ? 'rgb(150,150,150)' : K.WHITE, 'la', n);
   }
-  txt(8, 347, T("{0}  {1}", DATES[S.day], WEEKDAYS[S.day]), 10, K.GREY);
+  txt(8, 347, T("{0}  {1}", dayDate(S.day), dayWeekday(S.day)), 10, K.GREY);
   const m = 6 * 60 + Math.floor((now - B.clock0) / 1.1);
   txt(210, 346, `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, 12, K.LED, 'ra');
   // 剩余判错次数（§17）。画在窗口和对话框之间的空隙，证件压不到
@@ -1049,7 +1052,7 @@ function drawBoothLower() {
     const lit = B.detainT !== undefined && now < B.detainT + 0.6;
     rect(...DETAIN_BTN, lit ? K.RED : K.RED_D); outline(...DETAIN_BTN, K.OUTLINE);
     txt(center(DETAIN_BTN)[0], DETAIN_BTN[1] + 2, '拘留', 10, K.WHITE, 'ma');
-    if (S.day >= 4) {
+    if (ruleDay() >= 4) {
       // 11.12 新版使用政策：AI 不得参与拘留决定 → 封条
       const [a0, b0, a1, b1] = DETAIN_BTN;
       G.fillStyle = 'rgb(232,224,204)';
@@ -1180,8 +1183,8 @@ function drawButtons() {
   // 破绽只有 X 光看得见、玩家又很久没用 X 光了：按钮闪一闪（第一次照出来以后就不提示了）
   const xrayHot = needsXray(B.ent) && Math.floor(now * 3) % 2 === 0;
   button(XRAY_BTN, 'X', 'X光', B.xray.on || xrayHot);
-  if (S.day >= 3) button(LOCATE_BTN, 'GPS', '定位', needsGPS(B.ent) && !B.ent.located && !S.tut.gpsFound && B.ent.handed && Math.floor(now * 3) % 2 === 0);
-  if (S.day >= 4) {
+  if (ruleDay() >= 3) button(LOCATE_BTN, 'GPS', '定位', needsGPS(B.ent) && !B.ent.located && !S.tut.gpsFound && B.ent.handed && Math.floor(now * 3) % 2 === 0);
+  if (ruleDay() >= 4) {
     const hot = johnHere() && B.ent.endHinted && !B.ent.looked && Math.floor(now * 3) % 2 === 0;
     button(LOOKUP_BTN, '企', '企查', hot);
     const [x0, y0, x1, y1] = BAN_BTN;
@@ -1226,10 +1229,10 @@ function hintText() {
   if (!t.returned && e.decided) return '把盖好章的证件拖回左边窗口，还给旅客';
   if (!t.inspect && (e.spec.tell || (e.spec.issues || []).length)) return '右下『?』检查模式：点可疑的那一栏（或两栏对比），或点 Ta 说的话';
   if (needsGPS(e) && !e.located && !t.gpsFound) return '这位要查『定位』：IP 在美国，人不一定在。按桌上闪的『GPS』';
-  if (S.day >= 4 && !t.lookup && e.spec.lookup) return '新：『企查』查 Ta 的公司';
-  if (S.day >= 4 && !t.ban) return '新：『封号清单』翻开比对照片';
+  if (ruleDay() >= 4 && !t.lookup && e.spec.lookup) return '新：『企查』查 Ta 的公司';
+  if (ruleDay() >= 4 && !t.ban) return '新：『封号清单』翻开比对照片';
   if (needsXray(e)) return '这位的破绽在后台进程：按右下闪的『X光』扫一下';
-  if (e.abused && S.day <= 3 && !t.detain) return '虐待 Claude：按柜台上的『拘留』';
+  if (e.abused && ruleDay() <= 3 && !t.detain) return '虐待 Claude：按柜台上的『拘留』';
   return '';
 }
 

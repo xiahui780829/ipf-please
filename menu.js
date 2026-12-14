@@ -104,7 +104,8 @@ function snapshotNextDay() {
   const bal = sumBalance();
   snap.savings = bal;
   snap.family = familyAfter();
-  if (!SUM.final && S.day < LAST_DAY) snap.day = S.day + 1;
+  // 无尽模式没有最后一天，永远往下走
+  if (!SUM.final && (S.endless || S.day < LAST_DAY)) snap.day = S.day + 1;
   return snap;
 }
 
@@ -134,7 +135,7 @@ function drawPauseOverlay() {
   outline(x0, 92 + oy, x1, 296 + oy, K.METAL_L);
   rect(x0 + 2, 92 + oy, x1 - 2, 92 + oy + 20, K.BOOK);
   txt((x0 + x1) / 2, 95 + oy, T('暂停'), 12, K.PAPER, 'ma');
-  txt((x0 + x1) / 2, 110 + oy, T('第 {0} 天 · {1}', S.day, DATES[S.day]), 8, K.GREY, 'ma');
+  txt((x0 + x1) / 2, 110 + oy, T('第 {0} 天 · {1}', S.day, dayDate(S.day)), 8, K.GREY, 'ma');
 
   const items = [
     [PM_BTN.resume, T('继续上班'), T('回到柜台')],
