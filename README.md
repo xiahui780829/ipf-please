@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://xiahui780829.github.io/ipf-please/"><b>▶ 在线玩：xiahui780829.github.io/ipf-please</b></a><br>
-  没玩过前作的，先玩 <a href="https://ip-please.github.io/">《IP, PLEASE》</a>（<a href="https://github.com/ip-please/ip-please.github.io">仓库</a>）· <a href="https://space.bilibili.com/3707008398134122">B 站主页</a>
+  没玩过原作的，先玩 <a href="https://ipo-please.github.io/">《IPO, PLEASE》</a>（<a href="https://github.com/ipo-please/ipo-please.github.io">仓库</a>）· <a href="https://space.bilibili.com/3707008398134122">B 站主页</a>
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
 - 中文 / English：开机画面选语言（同前作，选的时候会看一眼你设备的时区开个玩笑）
 - 手机横屏用手指、电脑用鼠标拖证件
 - 纯静态网页，不加载任何外部资源，下载后直接双击 `index.html` 也能玩
-- 标题页右下角是前作、GitHub、B 站的传送门（片尾只留 GitHub 和 B 站）；前作的标题页和片尾也指回这里
+- 标题页右下角是原作、GitHub、B 站的传送门（片尾只留 GitHub 和 B 站）；原作的标题页和片尾也指回这里
 - 预览：网址后面加 `#end` 直接看片尾，`#title` 直接看标题页
 
 ## 运行

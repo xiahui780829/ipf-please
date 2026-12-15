@@ -54,7 +54,7 @@ const EN = {
   "IPF, PLEASE · 请出示资金证明": "IPF, PLEASE · Proof of Funds, Please",
   "IPF, PLEASE 游戏画面": "IPF, PLEASE game screen",
   "全屏": "Fullscreen",
-  "◀ 先玩前作《IP, PLEASE》": "◀ Play the prequel: IP, PLEASE",
+  "◀ 先玩原作《IPO, PLEASE》": "◀ Play the original: IPO, PLEASE",
   "B站主页": "Bilibili",
   "声音：开": "Sound: on",
   "声音：关": "Sound: off",

@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://xiahui780829.github.io/ipf-please/"><b>▶ Play in your browser: xiahui780829.github.io/ipf-please</b></a><br>
   <sub>Pick <b>English</b> on the first screen.</sub><br>
-  New here? Play the first game, <a href="https://ip-please.github.io/">IP, PLEASE</a>, first (<a href="https://github.com/ip-please/ip-please.github.io">repo</a>) · <a href="https://space.bilibili.com/3707008398134122">Bilibili</a>
+  New here? Play the original, <a href="https://ipo-please.github.io/">IPO, PLEASE</a>, first (<a href="https://github.com/ipo-please/ipo-please.github.io">repo</a>) · <a href="https://space.bilibili.com/3707008398134122">Bilibili</a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 - 中文 / English: pick a language on the first screen (it also peeks at your device's timezone for a joke, locally only)
 - Drag papers with your finger on a phone in landscape, or with the mouse on a computer
 - A plain static web page that loads nothing from outside; download the repo and double-click `index.html` to play offline
-- The bottom-right corner of the title screen links to the first game, GitHub and Bilibili (the credits keep just GitHub and Bilibili); the first game links back here
+- The bottom-right corner of the title screen links to the original, GitHub and Bilibili (the credits keep just GitHub and Bilibili); the original links back here
 - Preview: add `#end` to the URL to jump to the credits, or `#title` for the title screen
 
 ## In English

@@ -503,11 +503,11 @@ function restartButton(label, green = false) {
 }
 
 // ———————————————————— 传送门：标题页和片尾的右下角 ————————————————————
-// 前作和续作互相指路，再加 GitHub 和 B 站主页。链接在松手（pointerup）时才打开：
+// 原作和改版互相指路，再加 GitHub 和 B 站主页。链接在松手（pointerup）时才打开：
 // 手机上 pointerdown 不算用户手势，在那里 window.open 会被浏览器当弹窗拦掉。
 const BILI_URL = 'https://space.bilibili.com/3707008398134122';
 const PORTALS = [
-  { label: '◀ 先玩前作《IP, PLEASE》', url: 'https://ip-please.github.io/', hot: [K.RED_D, K.RED, K.RED_L], titleOnly: true },   // 片尾不再往回指
+  { label: '◀ 先玩原作《IPO, PLEASE》', url: 'https://ipo-please.github.io/', hot: [K.RED_D, K.RED, K.RED_L], titleOnly: true },   // 改版前的原版；片尾不再往回指
   { label: 'GitHub', icon: 'github', url: 'https://github.com/xiahui780829/ipf-please' },
   { label: 'B站主页', icon: 'bili', url: BILI_URL },
 ];
@@ -571,7 +571,7 @@ function drawPortals() {
   for (const { p, box } of portalBoxes()) {
     const [x0, y0, x1, y1] = box;
     const hover = ptr.mouse && inBox(ptr.x, ptr.y, box);
-    if (p.hot) {                                  // 前作 / 续作做成小按钮，用对方游戏的主色
+    if (p.hot) {                                  // 原作 / 改版做成小按钮，用对方游戏的主色
       rect(x0, y0, x1, y1, hover ? p.hot[1] : p.hot[0]); outline(x0, y0, x1, y1, p.hot[2]);
     }
     const label = T(p.label), lw = tw(label, PORTAL_SIZE), ic = PORTAL_ICONS[p.icon];
